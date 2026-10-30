@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight, Download } from 'lucide-react';
 import { Assignment, InventoryItem, Site } from '../types';
 import { todayStr } from '../utils/storage';
 import {
-  ReportScope, flattenSessions, filterByScope, buildCategoryTree,
+  ReportScope, flattenSessions, filterByScope, filterByDateRange, buildCategoryTree,
   buildCollectorTotals, buildCollectorDaily, sessionsToCsv, downloadCsv,
 } from '../utils/collectionReport';
 
@@ -30,6 +30,8 @@ export const CollectionReportView: React.FC<CollectionReportViewProps> = ({ assi
   const [view, setView] = useState<ReportView>('category');
   const [scope, setScope] = useState<ReportScope>('day');
   const [refDate, setRefDate] = useState(todayStr());
+  const [fromDate, setFromDate] = useState(todayStr());
+  const [toDate, setToDate] = useState(todayStr());
   const [collectorFilter, setCollectorFilter] = useState('');
   const [openCats, setOpenCats] = useState<Set<string>>(new Set());
   const [openSites, setOpenSites] = useState<Set<string>>(new Set());
@@ -44,20 +46,29 @@ export const CollectionReportView: React.FC<CollectionReportViewProps> = ({ assi
     () => (collectorFilter ? allRows.filter(r => r.collectorId === collectorFilter) : allRows),
     [allRows, collectorFilter]
   );
-  const rows = useMemo(() => filterByScope(scopedRows, scope, refDate), [scopedRows, scope, refDate]);
+  // Category tab keeps the Daily/Weekly/Monthly/Overall scope filter.
+  const categoryRows = useMemo(() => filterByScope(scopedRows, scope, refDate), [scopedRows, scope, refDate]);
+  // Shoot Log tab uses its own From/To date-range filter instead.
+  const logRows = useMemo(() => filterByDateRange(scopedRows, fromDate, toDate), [scopedRows, fromDate, toDate]);
+  const rows = view === 'hours' ? logRows : categoryRows;
 
-  const tree = useMemo(() => buildCategoryTree(rows), [rows]);
-  const collectorTotals = useMemo(() => buildCollectorTotals(rows), [rows]);
-  const collectorDaily = useMemo(() => buildCollectorDaily(rows), [rows]);
+  const tree = useMemo(() => buildCategoryTree(categoryRows), [categoryRows]);
+  const collectorTotals = useMemo(() => buildCollectorTotals(logRows), [logRows]);
+  const collectorDaily = useMemo(() => buildCollectorDaily(logRows), [logRows]);
   const totalHours = rows.reduce((s, r) => s + r.hours, 0);
 
   const toggleCat = (c: string) => setOpenCats(prev => { const n = new Set(prev); n.has(c) ? n.delete(c) : n.add(c); return n; });
   const toggleSite = (id: string) => setOpenSites(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
-  const scopeLabel = scope === 'day' ? refDate : scope === 'week' ? `week of ${refDate}` : scope === 'month' ? refDate.slice(0, 7) : 'all time';
+  const scopeLabel = view === 'hours'
+    ? (fromDate === toDate ? fromDate : `${fromDate} to ${toDate}`)
+    : (scope === 'day' ? refDate : scope === 'week' ? `week of ${refDate}` : scope === 'month' ? refDate.slice(0, 7) : 'all time');
 
   const collectorSuffix = collectorFilter ? `-${collectors.find(c => c.id === collectorFilter)?.name.replace(/\s+/g, '_')}` : '';
-  const exportCsv = () => downloadCsv(`shoot-report-${scope}-${refDate}${collectorSuffix}.csv`, sessionsToCsv(rows));
+  const exportCsv = () => downloadCsv(
+    view === 'hours' ? `shoot-report-${fromDate}_to_${toDate}${collectorSuffix}.csv` : `shoot-report-${scope}-${refDate}${collectorSuffix}.csv`,
+    sessionsToCsv(rows)
+  );
 
   const th = 'px-3 py-2 font-semibold';
   const td = 'px-3 py-2';
@@ -79,26 +90,39 @@ export const CollectionReportView: React.FC<CollectionReportViewProps> = ({ assi
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex gap-1 bg-slate-100 p-1 rounded-lg">
-          {SCOPES.map(s => (
-            <button key={s.id} onClick={() => setScope(s.id)}
-              className={`px-3 py-1 rounded text-xs font-medium ${scope === s.id ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500'}`}>
-              {s.label}
-            </button>
-          ))}
-        </div>
-        {scope === 'day' && (
-          <input type="date" value={refDate} onChange={e => setRefDate(e.target.value)}
-            className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs" />
-        )}
-        {scope === 'week' && (
-          <input type="date" value={refDate} onChange={e => setRefDate(e.target.value)}
-            title="Pick any date in the week you want to see"
-            className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs" />
-        )}
-        {scope === 'month' && (
-          <input type="month" value={refDate.slice(0, 7)} onChange={e => setRefDate(`${e.target.value}-01`)}
-            className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs" />
+        {view === 'category' ? (
+          <>
+            <div className="flex gap-1 bg-slate-100 p-1 rounded-lg">
+              {SCOPES.map(s => (
+                <button key={s.id} onClick={() => setScope(s.id)}
+                  className={`px-3 py-1 rounded text-xs font-medium ${scope === s.id ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500'}`}>
+                  {s.label}
+                </button>
+              ))}
+            </div>
+            {scope === 'day' && (
+              <input type="date" value={refDate} onChange={e => setRefDate(e.target.value)}
+                className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs" />
+            )}
+            {scope === 'week' && (
+              <input type="date" value={refDate} onChange={e => setRefDate(e.target.value)}
+                title="Pick any date in the week you want to see"
+                className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs" />
+            )}
+            {scope === 'month' && (
+              <input type="month" value={refDate.slice(0, 7)} onChange={e => setRefDate(`${e.target.value}-01`)}
+                className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs" />
+            )}
+          </>
+        ) : (
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-slate-500">From</span>
+            <input type="date" value={fromDate} onChange={e => setFromDate(e.target.value)}
+              className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs" />
+            <span className="text-xs text-slate-500">To</span>
+            <input type="date" value={toDate} onChange={e => setToDate(e.target.value)}
+              className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs" />
+          </div>
         )}
         <select value={collectorFilter} onChange={e => setCollectorFilter(e.target.value)}
           className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white">
@@ -183,10 +207,11 @@ export const CollectionReportView: React.FC<CollectionReportViewProps> = ({ assi
               <tr>
                 <th className={th}>Date</th><th className={th}>Data Collector</th><th className={th}>Cam Code</th>
                 <th className={th}>Task Name</th><th className={th}>Hours</th><th className={th}>Type</th><th className={th}>Site</th>
+                <th className={th}>Site Found By</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {rows.length === 0 && <tr><td colSpan={7} className="px-4 py-6 text-center text-slate-400">No entries.</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={8} className="px-4 py-6 text-center text-slate-400">No entries.</td></tr>}
               {[...rows].sort((a, b) => b.date.localeCompare(a.date)).map(r => (
                 <tr key={r.sessionId} className="hover:bg-slate-50">
                   <td className={`${td} text-slate-500`}>{r.date}</td>
@@ -196,6 +221,7 @@ export const CollectionReportView: React.FC<CollectionReportViewProps> = ({ assi
                   <td className={`${td} font-semibold text-slate-800`}>{r.hours.toFixed(2)}h</td>
                   <td className={`${td} text-slate-600`}>{r.siteCategory}</td>
                   <td className={`${td} text-slate-600`}>{r.siteName}</td>
+                  <td className={`${td} text-slate-600`}>{r.siteFoundByName}</td>
                 </tr>
               ))}
             </tbody>

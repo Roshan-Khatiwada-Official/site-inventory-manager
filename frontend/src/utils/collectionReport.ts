@@ -12,6 +12,7 @@ export interface FlatSession {
   siteId: string;
   siteName: string;
   siteCategory: string;      // the site's Type
+  siteFoundByName: string;   // who added/found this site
   collectorId: string;
   collectorName: string;
 }
@@ -36,6 +37,7 @@ export function flattenSessions(assignments: Assignment[], sites: Site[], invent
         siteId: a.siteId,
         siteName: site ? site.name : (a.siteName || '(missing site)'),
         siteCategory: site ? site.category : '(uncategorised)',
+        siteFoundByName: site ? (site.foundByName || '(unknown)') : '(unknown)',
         collectorId: a.collectorId,
         collectorName: a.collectorName,
       });
@@ -139,7 +141,7 @@ export function buildCollectorDaily(rows: FlatSession[]): CollectorDay[] {
 
 /** Shoot log CSV: Date, Data Collector, Cam Code, Task Name, Hour, Type, Site — one row per logged entry. */
 export function sessionsToCsv(rows: FlatSession[]): string {
-  const header = ['Date', 'Data Collector', 'Cam Code', 'Task Name', 'Hour', 'Type', 'Site'];
+  const header = ['Date', 'Data Collector', 'Cam Code', 'Task Name', 'Hour', 'Type', 'Site', 'Site Found By'];
   const esc = (v: string | number) => {
     const s = String(v);
     return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
@@ -147,7 +149,7 @@ export function sessionsToCsv(rows: FlatSession[]): string {
   const lines = [header.map(esc).join(',')];
   const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date) || a.collectorName.localeCompare(b.collectorName));
   sorted.forEach(r => {
-    lines.push([r.date, r.collectorName, r.cameraCode, r.task, r.hours.toFixed(2), r.siteCategory, r.siteName].map(esc).join(','));
+    lines.push([r.date, r.collectorName, r.cameraCode, r.task, r.hours.toFixed(2), r.siteCategory, r.siteName, r.siteFoundByName].map(esc).join(','));
   });
   return lines.join('\n');
 }
