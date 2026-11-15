@@ -4,16 +4,13 @@ import { Assignment, Site, InventoryItem, CollectionSession, InventoryLog } from
 import { todayStr, byNewest } from '../utils/storage';
 import { TASKS_BY_CATEGORY } from '../taskMasterlist';
 
-// Logs are stored/displayed in raw GMT+0 everywhere else in the app (admin's
-// Inventory History tab, the database) — that stays untouched. But the date
-// picker here (`todayStr()`) uses the worker's own device-local calendar date
-// (Nepal, UTC+5:45), so a Check Out logged just after UTC midnight is still
-// "this morning" locally. Convert at the point of comparison only, so a
-// worker picking "today" sees today in their own calendar, not GMT's.
-const NEPAL_OFFSET_MINUTES = 5 * 60 + 45;
+// Loan interval day boundaries are matched in raw GMT+0, same as every log
+// timestamp (`at`) is stored — no timezone conversion. Checkouts/check-ins
+// are entered at consistent GMT+0 times (checkout ~00:15Z, check-in before
+// the next GMT+0 midnight), so this lines up with the real work day; a stray
+// entry that crosses the boundary gets corrected via the log edit option.
 function localDateStr(iso: string): string {
-  const d = new Date(new Date(iso).getTime() + NEPAL_OFFSET_MINUTES * 60000);
-  return d.toISOString().slice(0, 10);
+  return iso.slice(0, 10);
 }
 
 // A camera the worker actually had on loan on some day, derived from the
