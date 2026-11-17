@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { Clock, MapPin, Package, CheckCircle2, Briefcase, Camera, Plus, X } from 'lucide-react';
+import { Clock, MapPin, Package, CheckCircle2, Briefcase, Camera, Plus, X, AlertTriangle } from 'lucide-react';
 import { Assignment, Site, InventoryItem, CollectionSession, InventoryLog } from '../types';
 import { todayStr, byNewest } from '../utils/storage';
 import { TASKS_BY_CATEGORY } from '../taskMasterlist';
@@ -11,6 +11,22 @@ import { TASKS_BY_CATEGORY } from '../taskMasterlist';
 // entry that crosses the boundary gets corrected via the log edit option.
 function localDateStr(iso: string): string {
   return iso.slice(0, 10);
+}
+
+function gmtToday(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/** Every calendar date from start to end, inclusive, as YYYY-MM-DD strings. */
+function datesBetween(start: string, end: string): string[] {
+  const dates: string[] = [];
+  let d = new Date(start + 'T00:00:00Z');
+  const endD = new Date(end + 'T00:00:00Z');
+  while (d.getTime() <= endD.getTime()) {
+    dates.push(d.toISOString().slice(0, 10));
+    d = new Date(d.getTime() + 86400000);
+  }
+  return dates;
 }
 
 // A camera the worker actually had on loan on some day, derived from the
@@ -34,7 +50,60 @@ interface MyWorkViewProps {
   onDeleteSession: (assignmentId: string, sessionId: string) => void;
 }
 
+type MyWorkTab = 'sites' | 'pending';
+
 export const MyWorkView: React.FC<MyWorkViewProps> = ({ assignments, sites, myKit, myLogs, onSubmitHours, onFinish, onReopen, onUpdateSession, onDeleteSession }) => {
+  const [tab, setTab] = useState<MyWorkTab>('sites');
+  const [pendingFrom, setPendingFrom] = useState('');
+  const [pendingTo, setPendingTo] = useState('');
+
+  // Every date a camera was checked out to this worker (from the Check
+  // Out/Check In history, not current possession), paired with whether an
+  // hours entry (session, on any assignment) already exists for that date.
+  // A date with a camera but no entry means hours were never submitted for it.
+  const pendingDates = useMemo(() => {
+    const byItem = new Map<string, InventoryLog[]>();
+    myLogs.forEach(l => {
+      const arr = byItem.get(l.itemId) || [];
+      arr.push(l);
+      byItem.set(l.itemId, arr);
+    });
+    const today = gmtToday();
+    const camerasByDate = new Map<string, Set<string>>();
+    const addRange = (start: string, end: string, itemCode: string) => {
+      datesBetween(start, end).forEach(d => {
+        if (!camerasByDate.has(d)) camerasByDate.set(d, new Set());
+        camerasByDate.get(d)!.add(itemCode);
+      });
+    };
+    byItem.forEach(logs => {
+      const sorted = [...logs].sort((x, y) => x.at.localeCompare(y.at));
+      let open: { itemCode: string; start: string } | null = null;
+      sorted.forEach(l => {
+        if (l.activity === 'Check Out') {
+          open = { itemCode: l.itemCode, start: l.at.slice(0, 10) };
+        } else if (l.activity === 'Check In' && open) {
+          addRange(open.start, l.at.slice(0, 10), open.itemCode);
+          open = null;
+        }
+      });
+      if (open) addRange(open.start, today, open.itemCode);
+    });
+
+    const submittedDates = new Set<string>();
+    assignments.forEach(a => a.sessions.forEach(s => { if (s.date) submittedDates.add(s.date); }));
+
+    return Array.from(camerasByDate.entries())
+      .filter(([date]) => !submittedDates.has(date))
+      .map(([date, cams]) => ({ date, cameras: Array.from(cams).sort() }))
+      .sort((a, b) => b.date.localeCompare(a.date));
+  }, [myLogs, assignments]);
+
+  const filteredPending = useMemo(
+    () => pendingDates.filter(r => (!pendingFrom || r.date >= pendingFrom) && (!pendingTo || r.date <= pendingTo)),
+    [pendingDates, pendingFrom, pendingTo]
+  );
+
   return (
     <div className="space-y-4">
       <div>
@@ -60,27 +129,86 @@ export const MyWorkView: React.FC<MyWorkViewProps> = ({ assignments, sites, myKi
         <p className="text-[11px] text-slate-400 mt-2">You use this same kit at every site. Return it to the admin only when you're done for good.</p>
       </div>
 
-      {assignments.length === 0 && (
-        <div className="bg-white border border-slate-200 rounded-xl px-4 py-10 text-center text-slate-400 flex flex-col items-center gap-2">
-          <Briefcase className="w-6 h-6" /> Nothing assigned yet. Request a site under “Available Sites”.
+      <div className="flex gap-1 bg-slate-100 p-1 rounded-lg w-fit">
+        <button onClick={() => setTab('sites')}
+          className={`px-4 py-1.5 rounded text-xs font-semibold ${tab === 'sites' ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500'}`}>
+          My Sites
+        </button>
+        <button onClick={() => setTab('pending')}
+          className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded text-xs font-semibold ${tab === 'pending' ? 'bg-white shadow-sm text-slate-900' : 'text-slate-500'}`}>
+          Pending Hours
+          {pendingDates.length > 0 && (
+            <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold">
+              {pendingDates.length}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {tab === 'sites' ? (
+        <>
+          {assignments.length === 0 && (
+            <div className="bg-white border border-slate-200 rounded-xl px-4 py-10 text-center text-slate-400 flex flex-col items-center gap-2">
+              <Briefcase className="w-6 h-6" /> Nothing assigned yet. Request a site under “Available Sites”.
+            </div>
+          )}
+
+          <div className="space-y-3">
+            {[...assignments].sort(byNewest).map(a => (
+              <AssignmentCard
+                key={a.id}
+                a={a}
+                site={sites.find(s => s.id === a.siteId)}
+                myLogs={myLogs}
+                onSubmitHours={onSubmitHours}
+                onFinish={onFinish}
+                onReopen={onReopen}
+                onUpdateSession={onUpdateSession}
+                onDeleteSession={onDeleteSession}
+              />
+            ))}
+          </div>
+        </>
+      ) : (
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2">
+            <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-500" /> Dates with a camera checked out, but no hours submitted
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-slate-500">From</span>
+              <input type="date" value={pendingFrom} onChange={e => setPendingFrom(e.target.value)}
+                className="px-2 py-1 border border-slate-300 rounded-lg text-xs" />
+              <span className="text-xs text-slate-500">To</span>
+              <input type="date" value={pendingTo} onChange={e => setPendingTo(e.target.value)}
+                className="px-2 py-1 border border-slate-300 rounded-lg text-xs" />
+            </div>
+          </div>
+          {filteredPending.length === 0 ? (
+            <p className="px-4 py-8 text-center text-xs text-slate-400">
+              {pendingDates.length === 0 ? "Nothing pending — every day you had a camera, you've submitted hours." : "No pending dates in this range."}
+            </p>
+          ) : (
+            <div className="divide-y divide-slate-100 text-xs">
+              {filteredPending.map(r => (
+                <div key={r.date} className="px-4 py-2.5 flex items-center justify-between gap-2 flex-wrap">
+                  <span className="font-semibold text-slate-800">{r.date}</span>
+                  <span className="flex flex-wrap gap-1.5">
+                    {r.cameras.map(c => (
+                      <span key={c} className="inline-flex items-center gap-1 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded text-[11px] text-slate-600">
+                        <Camera className="w-3 h-3" /> {c}
+                      </span>
+                    ))}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="px-4 py-2 text-[11px] text-slate-400 border-t border-slate-100">
+            Go to "My Sites", pick one of these dates on the site you worked at, and submit your hours.
+          </p>
         </div>
       )}
-
-      <div className="space-y-3">
-        {[...assignments].sort(byNewest).map(a => (
-          <AssignmentCard
-            key={a.id}
-            a={a}
-            site={sites.find(s => s.id === a.siteId)}
-            myLogs={myLogs}
-            onSubmitHours={onSubmitHours}
-            onFinish={onFinish}
-            onReopen={onReopen}
-            onUpdateSession={onUpdateSession}
-            onDeleteSession={onDeleteSession}
-          />
-        ))}
-      </div>
     </div>
   );
 };
