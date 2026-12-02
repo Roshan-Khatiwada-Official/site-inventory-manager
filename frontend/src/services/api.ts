@@ -9,12 +9,14 @@
 import type {
   Assignment,
   CollectionSession,
+  HoursReportRow,
   InventoryIssue,
   InventoryItem,
   InventoryLog,
   Site,
   SiteRequest,
   UserAccount,
+  WorkAssignment2,
 } from '../types';
 
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined) || 'http://localhost:4000';
@@ -121,3 +123,22 @@ export const saveUser = (user: UserAccount) => post<{ user: UserAccount }>('/api
 export const deleteUser = (id: string) => del<{}>(`/api/users/${id}`);
 export const setCollectorKit = (collectorId: string, picks: { itemId: string; quantity: number }[], byName: string) =>
   post<{ inventory: InventoryItem[] }>(`/api/users/${collectorId}/kit`, { picks, byName });
+
+// ---- work v2 (site + tasks, no self-reported hours) ----
+export const getWorkAssignments2 = (collectorId?: string) =>
+  request<{ assignments: WorkAssignment2[] }>(`/api/v2/assignments${collectorId ? `?collectorId=${encodeURIComponent(collectorId)}` : ''}`);
+export const addWorkAssignment2 = (
+  siteId: string, siteName: string, collectorId: string, collectorName: string, tasks: string[], date?: string
+) => post<{ assignment: WorkAssignment2 }>('/api/v2/assignments', { siteId, siteName, collectorId, collectorName, tasks, date });
+export const addWorkTasks2 = (assignmentId: string, tasks: string[], date?: string) =>
+  post<{ assignment: WorkAssignment2 }>(`/api/v2/assignments/${assignmentId}/tasks`, { tasks, date });
+export const deleteWorkTask2 = (assignmentId: string, taskId: string) =>
+  del<{ assignment: WorkAssignment2 }>(`/api/v2/assignments/${assignmentId}/tasks/${taskId}`);
+export const deleteWorkAssignment2 = (assignmentId: string) => del<{}>(`/api/v2/assignments/${assignmentId}`);
+
+export const getHoursReport = (personId?: string) =>
+  request<{ rows: HoursReportRow[] }>(`/api/v2/hours-report${personId ? `?personId=${encodeURIComponent(personId)}` : ''}`);
+export const updateHoursReportRow = (id: string, changes: { hoursCollected?: number | null; hoursApproved?: number | null; approvedBy?: string }) =>
+  patch<{ row: HoursReportRow }>(`/api/v2/hours-report/${id}`, changes);
+export const importApprovedHours = (entries: { date: string; itemCode: string; hoursApproved: number }[], approvedBy: string) =>
+  post<{ updated: number; unmatched: { date: string; itemCode: string }[] }>('/api/v2/hours-report/import', { entries, approvedBy });

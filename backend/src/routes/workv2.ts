@@ -1,0 +1,192 @@
+import { Router } from 'express';
+import { prisma } from '../lib/prisma.js';
+import { toHoursReportRow, toWorkAssignment2 } from '../lib/mappers.js';
+import { nowIso, todayStr, uid } from '../lib/ids.js';
+
+export const workV2Router = Router();
+
+async function loadAssignment(id: string) {
+  const a = await prisma.workAssignment2.findUnique({ where: { id }, include: { tasks: true } });
+  return a ? toWorkAssignment2(a) : null;
+}
+
+// ---- site + task assignments (replaces hour-entry My Work for new work) ----
+
+// List assignments — scoped to one collector for the worker-facing view,
+// or all of them for an admin/report screen.
+workV2Router.get('/assignments', async (req, res) => {
+  try {
+    const collectorId = req.query.collectorId as string | undefined;
+    const rows = await prisma.workAssignment2.findMany({
+      where: collectorId ? { collectorId } : undefined,
+      include: { tasks: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    res.json({ ok: true, assignments: rows.map(toWorkAssignment2) });
+  } catch (err) {
+    console.error('GET /api/v2/assignments failed:', err);
+    res.status(500).json({ ok: false, error: 'Could not load assignments.' });
+  }
+});
+
+// A worker adding a site, with one or more tasks for today (or a chosen date).
+workV2Router.post('/assignments', async (req, res) => {
+  try {
+    const { siteId, siteName, collectorId, collectorName, tasks, date } = req.body as {
+      siteId: string; siteName: string; collectorId: string; collectorName: string; tasks: string[]; date?: string;
+    };
+    if (!siteId || !collectorId || !Array.isArray(tasks) || !tasks.filter(Boolean).length) {
+      return res.status(400).json({ ok: false, error: 'A site, a collector, and at least one task are required.' });
+    }
+    const taskDate = date || todayStr();
+    const now = nowIso();
+    const id = uid('wa2');
+    await prisma.$transaction(async (tx) => {
+      await tx.workAssignment2.create({
+        data: { id, siteId, siteName: siteName || '', collectorId, collectorName: collectorName || '', createdAt: now, updatedAt: now },
+      });
+      await tx.workTask2.createMany({
+        data: tasks.filter(Boolean).map(task => ({ id: uid('wt2'), assignmentId: id, date: taskDate, task, createdAt: now })),
+      });
+    });
+    res.json({ ok: true, assignment: await loadAssignment(id) });
+  } catch (err) {
+    console.error('POST /api/v2/assignments failed:', err);
+    res.status(500).json({ ok: false, error: 'Could not add the site. Nothing was changed.' });
+  }
+});
+
+// Adding more task(s) to a site already being worked — still no hours.
+workV2Router.post('/assignments/:id/tasks', async (req, res) => {
+  try {
+    const { tasks, date } = req.body as { tasks: string[]; date?: string };
+    const a = await prisma.workAssignment2.findUnique({ where: { id: req.params.id } });
+    if (!a) return res.status(404).json({ ok: false, error: 'Assignment not found.' });
+    if (!Array.isArray(tasks) || !tasks.filter(Boolean).length) {
+      return res.status(400).json({ ok: false, error: 'At least one task is required.' });
+    }
+    const taskDate = date || todayStr();
+    const now = nowIso();
+    await prisma.$transaction(async (tx) => {
+      await tx.workTask2.createMany({
+        data: tasks.filter(Boolean).map(task => ({ id: uid('wt2'), assignmentId: a.id, date: taskDate, task, createdAt: now })),
+      });
+      await tx.workAssignment2.update({ where: { id: a.id }, data: { updatedAt: now } });
+    });
+    res.json({ ok: true, assignment: await loadAssignment(a.id) });
+  } catch (err) {
+    console.error('POST /api/v2/assignments/:id/tasks failed:', err);
+    res.status(500).json({ ok: false, error: 'Could not add the task. Nothing was changed.' });
+  }
+});
+
+workV2Router.delete('/assignments/:id/tasks/:taskId', async (req, res) => {
+  try {
+    const task = await prisma.workTask2.findUnique({ where: { id: req.params.taskId } });
+    if (!task || task.assignmentId !== req.params.id) return res.status(404).json({ ok: false, error: 'Task not found.' });
+    await prisma.workTask2.delete({ where: { id: task.id } });
+    res.json({ ok: true, assignment: await loadAssignment(req.params.id) });
+  } catch (err) {
+    console.error('DELETE /api/v2/assignments/:id/tasks/:taskId failed:', err);
+    res.status(500).json({ ok: false, error: 'Could not delete the task.' });
+  }
+});
+
+workV2Router.delete('/assignments/:id', async (req, res) => {
+  try {
+    const a = await prisma.workAssignment2.findUnique({ where: { id: req.params.id } });
+    if (!a) return res.status(404).json({ ok: false, error: 'Assignment not found.' });
+    await prisma.workAssignment2.delete({ where: { id: a.id } });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('DELETE /api/v2/assignments/:id failed:', err);
+    res.status(500).json({ ok: false, error: 'Could not delete the assignment.' });
+  }
+});
+
+// ---- hours report (admin-filled, auto-seeded from checkout/checkin) ----
+
+workV2Router.get('/hours-report', async (req, res) => {
+  try {
+    const personId = req.query.personId as string | undefined;
+    const rows = await prisma.hoursReportRow.findMany({
+      where: personId ? { personId } : undefined,
+      orderBy: [{ date: 'desc' }, { itemCode: 'asc' }],
+    });
+    res.json({ ok: true, rows: rows.map(toHoursReportRow) });
+  } catch (err) {
+    console.error('GET /api/v2/hours-report failed:', err);
+    res.status(500).json({ ok: false, error: 'Could not load the hours report.' });
+  }
+});
+
+workV2Router.patch('/hours-report/:id', async (req, res) => {
+  try {
+    const { hoursCollected, hoursApproved, approvedBy } = req.body as {
+      hoursCollected?: number | null; hoursApproved?: number | null; approvedBy?: string;
+    };
+    const existing = await prisma.hoursReportRow.findUnique({ where: { id: req.params.id } });
+    if (!existing) return res.status(404).json({ ok: false, error: 'Row not found.' });
+    const row = await prisma.hoursReportRow.update({
+      where: { id: req.params.id },
+      data: {
+        ...(hoursCollected !== undefined ? { hoursCollected } : {}),
+        ...(hoursApproved !== undefined ? {
+          hoursApproved,
+          approvedAt: nowIso(),
+          approvedBy: approvedBy || 'Admin',
+        } : {}),
+        updatedAt: nowIso(),
+      },
+    });
+    res.json({ ok: true, row: toHoursReportRow(row) });
+  } catch (err) {
+    console.error('PATCH /api/v2/hours-report/:id failed:', err);
+    res.status(500).json({ ok: false, error: 'Could not update that row.' });
+  }
+});
+
+// Bulk "approved hours" upload: an array of { date, itemCode, hoursApproved },
+// e.g. parsed client-side from a CSV/XLSX file. Matches onto existing rows
+// by (date, itemCode) — rows with no matching report row are skipped and
+// reported back rather than silently dropped.
+workV2Router.post('/hours-report/import', async (req, res) => {
+  try {
+    const entries = req.body?.entries as { date: string; itemCode: string; hoursApproved: number }[];
+    const approvedBy = (req.body?.approvedBy as string) || 'Admin';
+    if (!Array.isArray(entries) || !entries.length) {
+      return res.status(400).json({ ok: false, error: 'No rows to import.' });
+    }
+    const all = await prisma.hoursReportRow.findMany();
+    const byKey = new Map<string, typeof all[number][]>();
+    for (const r of all) {
+      const k = `${r.date}::${r.itemCode}`;
+      if (!byKey.has(k)) byKey.set(k, []);
+      byKey.get(k)!.push(r);
+    }
+
+    let updated = 0;
+    const unmatched: { date: string; itemCode: string }[] = [];
+    const now = nowIso();
+    await prisma.$transaction(async (tx) => {
+      for (const e of entries) {
+        const matches = byKey.get(`${e.date}::${e.itemCode}`) || [];
+        if (!matches.length) {
+          unmatched.push({ date: e.date, itemCode: e.itemCode });
+          continue;
+        }
+        for (const m of matches) {
+          await tx.hoursReportRow.update({
+            where: { id: m.id },
+            data: { hoursApproved: e.hoursApproved, approvedAt: now, approvedBy, updatedAt: now },
+          });
+          updated++;
+        }
+      }
+    });
+    res.json({ ok: true, updated, unmatched });
+  } catch (err) {
+    console.error('POST /api/v2/hours-report/import failed:', err);
+    res.status(500).json({ ok: false, error: 'Could not import the file. Nothing was changed.' });
+  }
+});

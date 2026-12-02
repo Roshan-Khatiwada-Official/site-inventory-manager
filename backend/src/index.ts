@@ -10,6 +10,7 @@ import { inventoryRouter } from './routes/inventory.js';
 import { assignmentsRouter } from './routes/assignments.js';
 import { requestsRouter } from './routes/requests.js';
 import { usersRouter } from './routes/users.js';
+import { workV2Router } from './routes/workv2.js';
 
 const PORT = Number(process.env.PORT) || 4000;
 const CORS_ORIGIN = process.env.CORS_ORIGIN || '*';
@@ -112,6 +113,7 @@ app.use('/api/inventory', inventoryRouter);
 app.use('/api/assignments', assignmentsRouter);
 app.use('/api/requests', requestsRouter);
 app.use('/api/users', usersRouter);
+app.use('/api/v2', workV2Router);
 
 app.listen(PORT, () => {
   console.log(`siteops-backend listening on http://localhost:${PORT}`);

@@ -254,6 +254,61 @@ model CollectionSession {
   @@map("collection_sessions")
 }
 
+// --- "New My Work" (v2): a worker just records which site(s) + task(s) they
+// worked, with a date — no self-reported hours. Hours now live entirely on
+// HoursReportRow, filled in by an admin against the actual camera
+// checkout/checkin history. Kept as separate tables from Assignment/
+// CollectionSession (the old hour-entry flow) rather than migrating those,
+// per instruction — old data stays exactly as it is, this is additive.
+model WorkAssignment2 {
+  id            String   @id @default(cuid())
+  siteId        String
+  siteName      String   @default("")
+  collectorId   String
+  collectorName String   @default("")
+  createdAt     String
+  updatedAt     String
+
+  tasks WorkTask2[]
+
+  @@map("work_assignments_v2")
+}
+
+model WorkTask2 {
+  id           String          @id @default(cuid())
+  assignment   WorkAssignment2 @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  assignmentId String
+  date         String // YYYY-MM-DD, GMT+0
+  task         String
+  createdAt    String
+
+  @@map("work_tasks_v2")
+}
+
+// One row per camera-loan-day (a Check Out/Check In pair, expanded across
+// every GMT+0 calendar date it spans) — auto-synced from InventoryLog
+// whenever a log is created/edited/deleted (see lib/hoursSync.ts). An admin
+// fills in hoursCollected directly, and hoursApproved either by hand or via
+// the bulk CSV import matched on (date, itemCode).
+model HoursReportRow {
+  id             String   @id @default(cuid())
+  date           String // YYYY-MM-DD, GMT+0
+  itemId         String
+  itemCode       String   @default("")
+  itemName       String   @default("")
+  personId       String
+  personName     String   @default("")
+  hoursCollected Float?
+  hoursApproved  Float?
+  approvedAt     String?
+  approvedBy     String?
+  createdAt      String
+  updatedAt      String
+
+  @@unique([date, itemId, personId])
+  @@map("hours_report_rows")
+}
+
 model SiteRequest {
   id            String        @id
   site          Site          @relation(fields: [siteId], references: [id], onDelete: Cascade)

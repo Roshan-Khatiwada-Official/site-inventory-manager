@@ -6,8 +6,9 @@ import {
   Assignment,
   SiteRequest,
   UserAccount,
-  CollectionSession,
   InventoryLog,
+  WorkAssignment2,
+  HoursReportRow,
   CAN_FIND_SITES,
   CAN_COLLECT,
 } from './types';
@@ -23,7 +24,8 @@ import { RequestsView } from './components/RequestsView';
 import { ReportsView } from './components/ReportsView';
 import { CollectionReportView } from './components/CollectionReportView';
 import { AvailableSitesView } from './components/AvailableSitesView';
-import { MyWorkView } from './components/MyWorkView';
+import { MyWorkV2View } from './components/MyWorkV2View';
+import { HoursReportView } from './components/HoursReportView';
 import { UsersView } from './components/UsersView';
 import { ProfileModal } from './components/ProfileModal';
 import { LoadingOverlay } from './components/LoadingOverlay';
@@ -39,6 +41,8 @@ export default function App() {
   const [requests, setRequests] = useState<SiteRequest[]>([]);
   const [users, setUsers] = useState<UserAccount[]>([]);
   const [inventoryLogs, setInventoryLogs] = useState<InventoryLog[]>([]);
+  const [workAssignments2, setWorkAssignments2] = useState<WorkAssignment2[]>([]);
+  const [hoursReportRows, setHoursReportRows] = useState<HoursReportRow[]>([]);
   const [initialLoadDone, setInitialLoadDone] = useState(false);
   const [initialLoadError, setInitialLoadError] = useState<string | null>(null);
 
@@ -81,13 +85,17 @@ export default function App() {
   const busyRef = useRef(false); // an action is in flight — skip the poll so it can't clobber it
   const loadAll = async (opts?: { silent?: boolean }) => {
     try {
-      const [{ data }, { logs }] = await Promise.all([api.getAllData(), api.getInventoryLogs()]);
+      const [{ data }, { logs }, { assignments: wa2 }, { rows: hours }] = await Promise.all([
+        api.getAllData(), api.getInventoryLogs(), api.getWorkAssignments2(), api.getHoursReport(),
+      ]);
       setSites(data.sites);
       setInventory(data.inventory);
       setAssignments(data.assignments);
       setRequests(data.requests);
       setUsers(data.users);
       setInventoryLogs(logs);
+      setWorkAssignments2(wa2);
+      setHoursReportRows(hours);
       setCurrentUser(prev => (prev ? data.users.find(u => u.id === prev.id) || null : null));
       setInitialLoadError(null);
       return true;
@@ -294,40 +302,6 @@ export default function App() {
     )));
   };
 
-  const replaceAssignment = (a: Assignment) => setAssignments(prev => prev.map(x => (x.id === a.id ? a : x)));
-
-  const submitHours = (assignmentId: string, rows: Omit<CollectionSession, 'id'>[]) => withBusy(() => runAction(
-    () => api.submitHours(assignmentId, rows),
-    ({ assignment }) => replaceAssignment(assignment),
-    () => `Submitted ${rows.reduce((s, x) => s + (Number(x.hours) || 0), 0).toFixed(2)}h.`
-  ));
-
-  const finishAssignment = (assignmentId: string, rows: Omit<CollectionSession, 'id'>[]) => withBusy(() => runAction(
-    () => api.finishAssignment(assignmentId, rows),
-    ({ assignment }) => replaceAssignment(assignment),
-    () => rows.length ? `Submitted ${rows.reduce((s, x) => s + (Number(x.hours) || 0), 0).toFixed(2)}h — site marked done.` : 'Site marked done.'
-  ));
-
-  const reopenAssignment = (assignmentId: string) => withBusy(() => runAction(
-    () => api.reopenAssignment(assignmentId),
-    ({ assignment }) => replaceAssignment(assignment),
-    'Assignment re-opened.'
-  ));
-
-  const updateSessionEntry = (assignmentId: string, sessionId: string, updates: Partial<Pick<CollectionSession, 'date' | 'hours' | 'task' | 'cameraId' | 'cameraName' | 'cameraItemId'>>) => withBusy(() => runAction(
-    () => api.updateSessionEntry(assignmentId, sessionId, updates),
-    ({ assignment }) => replaceAssignment(assignment),
-    'Entry updated.'
-  ));
-
-  const deleteSessionEntry = (assignmentId: string, sessionId: string) => {
-    askConfirm("Delete this hours entry? This can't be undone.", () => withBusy(() => runAction(
-      () => api.deleteSessionEntry(assignmentId, sessionId),
-      ({ assignment }) => replaceAssignment(assignment),
-      'Entry deleted.'
-    )));
-  };
-
   // ---- request handlers ----
   const createRequest = (siteId: string) => {
     if (!currentUser) return;
@@ -384,16 +358,48 @@ export default function App() {
 
   // ---- scoped data ----
   const mySites = useMemo(() => (currentUser ? sites.filter(s => s.foundById === currentUser.id) : []), [sites, currentUser]);
-  const myAssignments = useMemo(() => (currentUser ? assignments.filter(a => a.collectorId === currentUser.id) : []), [assignments, currentUser]);
   const myRequests = useMemo(() => (currentUser ? requests.filter(r => r.collectorId === currentUser.id) : []), [requests, currentUser]);
   const availableSites = useMemo(() => sites.filter(s => s.status === 'Available'), [sites]);
   const dataCollectors = useMemo(() => users.filter(u => CAN_COLLECT.includes(u.role) && u.status === 'Active'), [users]);
+  const myWork2 = useMemo(() => (currentUser ? workAssignments2.filter(a => a.collectorId === currentUser.id) : []), [workAssignments2, currentUser]);
+
+  // ---- work v2 handlers (site + tasks, no self-reported hours) ----
+  const addWorkAssignment2 = (siteId: string, siteName: string, tasks: string[]) => {
+    if (!currentUser) return;
+    return withBusy(() => runAction(
+      () => api.addWorkAssignment2(siteId, siteName, currentUser.id, currentUser.name, tasks),
+      ({ assignment }) => setWorkAssignments2(prev => [assignment, ...prev]),
+      `Added "${siteName}" with ${tasks.length} task${tasks.length === 1 ? '' : 's'}.`
+    ));
+  };
+  const addWorkTasks2 = (assignmentId: string, tasks: string[]) => withBusy(() => runAction(
+    () => api.addWorkTasks2(assignmentId, tasks),
+    ({ assignment }) => setWorkAssignments2(prev => prev.map(a => (a.id === assignment.id ? assignment : a))),
+    `Added ${tasks.length} task${tasks.length === 1 ? '' : 's'}.`
+  ));
+  const deleteWorkTask2 = (assignmentId: string, taskId: string) => withBusy(() => runAction(
+    () => api.deleteWorkTask2(assignmentId, taskId),
+    ({ assignment }) => setWorkAssignments2(prev => prev.map(a => (a.id === assignment.id ? assignment : a))),
+    'Task removed.'
+  ));
+  const deleteWorkAssignment2 = (assignmentId: string) => withBusy(() => runAction(
+    () => api.deleteWorkAssignment2(assignmentId),
+    () => setWorkAssignments2(prev => prev.filter(a => a.id !== assignmentId)),
+    'Removed from My Work.'
+  ));
+  const updateHoursReportRow = (id: string, changes: { hoursCollected?: number | null; hoursApproved?: number | null }) => withBusy(() => runAction(
+    () => api.updateHoursReportRow(id, { ...changes, approvedBy: currentUser?.name || 'Admin' }),
+    ({ row }) => setHoursReportRows(prev => prev.map(r => (r.id === row.id ? row : r))),
+  ));
+  const importApprovedHours = (entries: { date: string; itemCode: string; hoursApproved: number }[]) => withBusy(() => runAction(
+    () => api.importApprovedHours(entries, currentUser?.name || 'Admin'),
+    async () => { const { rows } = await api.getHoursReport(); setHoursReportRows(rows); },
+    (r) => `Updated ${r.updated} row${r.updated === 1 ? '' : 's'}.${r.unmatched.length ? ` ${r.unmatched.length} row(s) had no matching date+camera.` : ''}`
+  ));
   const pendingRequestCount = requests.filter(r => r.status === 'Pending').length;
   const canFind = currentUser ? CAN_FIND_SITES.includes(currentUser.role) : false;
   const canCollect = currentUser ? CAN_COLLECT.includes(currentUser.role) : false;
   const itemsOutCount = useMemo(() => inventory.filter(i => i.holders.length > 0).length, [inventory]);
-  const myKit = useMemo(() => (currentUser ? inventory.filter(i => i.holders.some(h => h.collectorId === currentUser.id)) : []), [inventory, currentUser]);
-  const myLogs = useMemo(() => (currentUser ? inventoryLogs.filter(l => l.personId === currentUser.id) : []), [inventoryLogs, currentUser]);
 
   const toastEl = toast && (
     <div className={`fixed bottom-5 right-5 z-[60] text-white px-4 py-3 rounded-xl shadow-lg border flex items-center gap-3 text-xs ${
@@ -483,6 +489,15 @@ export default function App() {
         {role === 'Admin' && activeTab === 'shootreport' && (
           <CollectionReportView assignments={assignments} sites={sites} inventory={inventory} />
         )}
+        {role === 'Admin' && activeTab === 'hoursreport' && (
+          <HoursReportView
+            rows={hoursReportRows}
+            workAssignments={workAssignments2}
+            users={users}
+            onUpdateRow={updateHoursReportRow}
+            onImport={importApprovedHours}
+          />
+        )}
         {role === 'Admin' && activeTab === 'users' && (
           <UsersView
             users={users}
@@ -518,16 +533,14 @@ export default function App() {
           />
         )}
         {canCollect && activeTab === 'mywork' && (
-          <MyWorkView
-            assignments={myAssignments}
-            sites={sites}
-            myKit={myKit}
-            myLogs={myLogs}
-            onSubmitHours={submitHours}
-            onFinish={finishAssignment}
-            onReopen={reopenAssignment}
-            onUpdateSession={updateSessionEntry}
-            onDeleteSession={deleteSessionEntry}
+          <MyWorkV2View
+            myWork={myWork2}
+            availableSites={availableSites}
+            currentUser={currentUser}
+            onAddAssignment={addWorkAssignment2}
+            onAddTasks={addWorkTasks2}
+            onDeleteTask={deleteWorkTask2}
+            onDeleteAssignment={deleteWorkAssignment2}
           />
         )}
       </main>
@@ -547,7 +560,7 @@ export default function App() {
 }
 
 function roleTabIds(role: UserAccount['role']): string[] {
-  if (role === 'Admin') return ['sites', 'inventory', 'assignments', 'requests', 'reports', 'shootreport', 'users'];
+  if (role === 'Admin') return ['sites', 'inventory', 'assignments', 'requests', 'reports', 'shootreport', 'hoursreport', 'users'];
   if (role === 'Site Finder') return ['mysites'];
   if (role === 'Field Worker') return ['mysites', 'available', 'mywork'];
   return ['available', 'mywork'];

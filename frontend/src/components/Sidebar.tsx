@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   Boxes, LogOut, Menu, X, MapPin, Package, ClipboardList, Inbox,
-  BarChart3, Camera, Users as UsersIcon, Compass, Briefcase,
+  BarChart3, Camera, Users as UsersIcon, Compass, Briefcase, Clock3,
 } from 'lucide-react';
 import { UserAccount } from '../types';
 
@@ -22,6 +22,7 @@ const ICONS: Record<string, React.ElementType> = {
   requests: Inbox,
   reports: BarChart3,
   shootreport: Camera,
+  hoursreport: Clock3,
   users: UsersIcon,
   mysites: Compass,
   available: MapPin,
@@ -36,6 +37,7 @@ const TABS: Record<UserAccount['role'], { id: string; label: string }[]> = {
     { id: 'requests', label: 'Requests' },
     { id: 'reports', label: 'Reports' },
     { id: 'shootreport', label: 'Shoot Report' },
+    { id: 'hoursreport', label: 'Hours Report' },
     { id: 'users', label: 'Logins' },
   ],
   'Site Finder': [{ id: 'mysites', label: 'My Sites' }],

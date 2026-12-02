@@ -149,6 +149,44 @@ export interface SiteRequest {
   updatedAt: string;
 }
 
+// --- "New My Work" (v2) — see the longer comment in prisma/schema.prisma.
+// Deliberately not part of AppData/the bulk sync contract: these have their
+// own dedicated routes (routes/workv2.ts) rather than going through
+// readAppData/writeAppData.
+export interface WorkTask2 {
+  id: string;
+  date: string; // YYYY-MM-DD
+  task: string;
+  createdAt: string;
+}
+
+export interface WorkAssignment2 {
+  id: string;
+  siteId: string;
+  siteName: string;
+  collectorId: string;
+  collectorName: string;
+  tasks: WorkTask2[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface HoursReportRow {
+  id: string;
+  date: string; // YYYY-MM-DD
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  personId: string;
+  personName: string;
+  hoursCollected?: number;
+  hoursApproved?: number;
+  approvedAt?: string;
+  approvedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface AppData {
   sites: Site[];
   inventory: InventoryItem[];

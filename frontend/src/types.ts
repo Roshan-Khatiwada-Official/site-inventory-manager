@@ -211,3 +211,44 @@ export interface SiteRequest {
   decidedAt?: string;
   updatedAt: string;
 }
+
+// --- "New My Work" (v2): a worker records site(s) + task(s) worked, with a
+// date, and nothing else — no self-reported hours. Hours now live entirely
+// on HoursReportRow, filled in by an admin against the actual camera
+// checkout/checkin history. Separate from Assignment/CollectionSession (the
+// old hour-entry flow) — that data stays exactly as it is.
+export interface WorkTask2 {
+  id: string;
+  date: string; // YYYY-MM-DD
+  task: string;
+  createdAt: string;
+}
+
+export interface WorkAssignment2 {
+  id: string;
+  siteId: string;
+  siteName: string;
+  collectorId: string;
+  collectorName: string;
+  tasks: WorkTask2[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+// One row per camera-loan-day, auto-seeded from the Check Out/Check In
+// history, filled in by an admin (by hand, or via the bulk CSV import).
+export interface HoursReportRow {
+  id: string;
+  date: string; // YYYY-MM-DD
+  itemId: string;
+  itemCode: string;
+  itemName: string;
+  personId: string;
+  personName: string;
+  hoursCollected?: number;
+  hoursApproved?: number;
+  approvedAt?: string;
+  approvedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}

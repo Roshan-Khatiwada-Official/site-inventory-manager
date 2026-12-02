@@ -12,6 +12,9 @@ import type {
   Assignment as DbAssignment,
   CollectionSession as DbCollectionSession,
   SiteRequest as DbSiteRequest,
+  WorkAssignment2 as DbWorkAssignment2,
+  WorkTask2 as DbWorkTask2,
+  HoursReportRow as DbHoursReportRow,
 } from '@prisma/client';
 import {
   ASSIGNMENT_STATUS_FROM_DB,
@@ -31,6 +34,9 @@ import type {
   Site,
   SiteRequest,
   UserAccount,
+  WorkAssignment2,
+  WorkTask2,
+  HoursReportRow,
 } from '../types.js';
 
 export function toUser(u: DbUser): UserAccount {
@@ -177,6 +183,41 @@ export function toAssignment(a: AssignmentWithSessions): Assignment {
     })),
     createdAt: a.createdAt,
     updatedAt: a.updatedAt,
+  };
+}
+
+type WorkAssignment2WithTasks = DbWorkAssignment2 & { tasks: DbWorkTask2[] };
+
+export function toWorkAssignment2(a: WorkAssignment2WithTasks): WorkAssignment2 {
+  return {
+    id: a.id,
+    siteId: a.siteId,
+    siteName: a.siteName,
+    collectorId: a.collectorId,
+    collectorName: a.collectorName,
+    tasks: a.tasks
+      .map((t): WorkTask2 => ({ id: t.id, date: t.date, task: t.task, createdAt: t.createdAt }))
+      .sort((x, y) => x.date.localeCompare(y.date) || x.createdAt.localeCompare(y.createdAt)),
+    createdAt: a.createdAt,
+    updatedAt: a.updatedAt,
+  };
+}
+
+export function toHoursReportRow(r: DbHoursReportRow): HoursReportRow {
+  return {
+    id: r.id,
+    date: r.date,
+    itemId: r.itemId,
+    itemCode: r.itemCode,
+    itemName: r.itemName,
+    personId: r.personId,
+    personName: r.personName,
+    hoursCollected: r.hoursCollected ?? undefined,
+    hoursApproved: r.hoursApproved ?? undefined,
+    approvedAt: r.approvedAt ?? undefined,
+    approvedBy: r.approvedBy ?? undefined,
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
   };
 }
 

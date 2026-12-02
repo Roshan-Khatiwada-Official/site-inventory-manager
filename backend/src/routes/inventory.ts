@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { inventoryItemInclude, toInventoryItem, toInventoryLog } from '../lib/mappers.js';
 import { nowIso, todayStr, uid } from '../lib/ids.js';
+import { syncHoursReportRows } from '../lib/hoursSync.js';
 import type { InventoryItem } from '../types.js';
 
 export const inventoryRouter = Router();
@@ -119,6 +120,7 @@ inventoryRouter.post('/:id/assign', async (req, res) => {
       });
       await tx.inventoryItem.update({ where: { id: item.id }, data: { updatedAt: nowIso() } });
     });
+    await syncHoursReportRows();
     res.json({ ok: true, item: await loadItem(item.id) });
   } catch (err) {
     console.error('POST /api/inventory/:id/assign failed:', err);
@@ -172,6 +174,7 @@ inventoryRouter.post('/:id/return', async (req, res) => {
       }
       await tx.inventoryItem.update({ where: { id: item.id }, data: { updatedAt: nowIso() } });
     });
+    await syncHoursReportRows();
     res.json({ ok: true, item: await loadItem(item.id) });
   } catch (err) {
     console.error('POST /api/inventory/:id/return failed:', err);
@@ -210,6 +213,7 @@ inventoryRouter.post('/logs', async (req, res) => {
         at, createdBy: createdBy || 'Admin',
       },
     });
+    await syncHoursReportRows();
     res.json({ ok: true, log: toInventoryLog(log) });
   } catch (err) {
     console.error('POST /api/inventory/logs failed:', err);
@@ -254,6 +258,7 @@ inventoryRouter.patch('/logs/:id', async (req, res) => {
         editedAt: nowIso(), editedBy: editedBy || 'Admin',
       },
     });
+    await syncHoursReportRows();
     res.json({ ok: true, log: toInventoryLog(log) });
   } catch (err) {
     console.error('PATCH /api/inventory/logs/:id failed:', err);
