@@ -309,6 +309,21 @@ model HoursReportRow {
   @@map("hours_report_rows")
 }
 
+// A running payout ledger per worker: the admin sets a rate (amount per
+// camera-hour) and records how much has actually been paid out so far.
+// "Amount to be released" (rate x hours collected over whatever date range
+// the admin is looking at) is computed on read, not stored — only the
+// rate and the cumulative amount released are persisted.
+model WorkerPayout {
+  id             String @id @default(cuid())
+  personId       String @unique
+  hourlyRate     Float  @default(0)
+  amountReleased Float  @default(0)
+  updatedAt      String
+
+  @@map("worker_payouts")
+}
+
 model SiteRequest {
   id            String        @id
   site          Site          @relation(fields: [siteId], references: [id], onDelete: Cascade)

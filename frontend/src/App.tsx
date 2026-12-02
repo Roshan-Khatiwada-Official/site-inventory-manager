@@ -9,6 +9,7 @@ import {
   InventoryLog,
   WorkAssignment2,
   HoursReportRow,
+  WorkerPayout,
   CAN_FIND_SITES,
   CAN_COLLECT,
 } from './types';
@@ -41,6 +42,7 @@ export default function App() {
   const [inventoryLogs, setInventoryLogs] = useState<InventoryLog[]>([]);
   const [workAssignments2, setWorkAssignments2] = useState<WorkAssignment2[]>([]);
   const [hoursReportRows, setHoursReportRows] = useState<HoursReportRow[]>([]);
+  const [payouts, setPayouts] = useState<WorkerPayout[]>([]);
   const [initialLoadDone, setInitialLoadDone] = useState(false);
   const [initialLoadError, setInitialLoadError] = useState<string | null>(null);
 
@@ -83,8 +85,8 @@ export default function App() {
   const busyRef = useRef(false); // an action is in flight — skip the poll so it can't clobber it
   const loadAll = async (opts?: { silent?: boolean }) => {
     try {
-      const [{ data }, { logs }, { assignments: wa2 }, { rows: hours }] = await Promise.all([
-        api.getAllData(), api.getInventoryLogs(), api.getWorkAssignments2(), api.getHoursReport(),
+      const [{ data }, { logs }, { assignments: wa2 }, { rows: hours }, { payouts: payoutRows }] = await Promise.all([
+        api.getAllData(), api.getInventoryLogs(), api.getWorkAssignments2(), api.getHoursReport(), api.getPayouts(),
       ]);
       setSites(data.sites);
       setInventory(data.inventory);
@@ -94,6 +96,7 @@ export default function App() {
       setInventoryLogs(logs);
       setWorkAssignments2(wa2);
       setHoursReportRows(hours);
+      setPayouts(payoutRows);
       setCurrentUser(prev => (prev ? data.users.find(u => u.id === prev.id) || null : null));
       setInitialLoadError(null);
       return true;
@@ -399,6 +402,11 @@ export default function App() {
     async () => { const { rows } = await api.getHoursReport(); setHoursReportRows(rows); },
     (r) => r.created > 0 ? `Added ${r.created} missing row(s) from history.` : 'Already up to date — nothing missing.'
   ));
+  const savePayout = (personId: string, changes: { hourlyRate?: number; amountReleased?: number }) => withBusy(() => runAction(
+    () => api.savePayout(personId, changes),
+    ({ payout }) => setPayouts(prev => (prev.some(p => p.personId === payout.personId) ? prev.map(p => (p.personId === payout.personId ? payout : p)) : [...prev, payout])),
+    'Saved.'
+  ));
   const pendingRequestCount = requests.filter(r => r.status === 'Pending').length;
   const canFind = currentUser ? CAN_FIND_SITES.includes(currentUser.role) : false;
   const canCollect = currentUser ? CAN_COLLECT.includes(currentUser.role) : false;
@@ -505,9 +513,11 @@ export default function App() {
             inventory={inventory}
             hoursReportRows={hoursReportRows}
             workAssignments={workAssignments2}
+            payouts={payouts}
             onSave={saveUser}
             onDelete={deleteUser}
             onSetKit={setCollectorKit}
+            onSavePayout={savePayout}
           />
         )}
 

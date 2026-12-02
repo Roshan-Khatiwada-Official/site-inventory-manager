@@ -237,6 +237,14 @@ export interface WorkAssignment2 {
 
 // One row per camera-loan-day, auto-seeded from the Check Out/Check In
 // history, filled in by an admin (by hand, or via the bulk CSV import).
+export interface WorkerPayout {
+  id: string;
+  personId: string;
+  hourlyRate: number;
+  amountReleased: number;
+  updatedAt: string;
+}
+
 export interface HoursReportRow {
   id: string;
   date: string; // YYYY-MM-DD

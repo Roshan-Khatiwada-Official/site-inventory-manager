@@ -29,7 +29,11 @@ function datesBetween(start: string, end: string): string[] {
 }
 
 export async function syncHoursReportRows(): Promise<void> {
-  const logs = await prisma.inventoryLog.findMany({ orderBy: { at: 'asc' } });
+  // Hours are only tracked against cameras — not powerbanks, adapters, etc.
+  const cameraItemIds = new Set(
+    (await prisma.inventoryItem.findMany({ where: { category: 'Camera' }, select: { id: true } })).map(i => i.id)
+  );
+  const logs = (await prisma.inventoryLog.findMany({ orderBy: { at: 'asc' } })).filter(l => cameraItemIds.has(l.itemId));
   const today = gmtDate(new Date().toISOString());
 
   const byKey = new Map<string, typeof logs>();

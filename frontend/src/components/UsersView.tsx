@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, X, ShieldCheck, Package, PlusCircle, MinusCircle } from 'lucide-react';
-import { UserAccount, UserRole, InventoryItem, HoursReportRow, WorkAssignment2, CAN_COLLECT } from '../types';
+import { UserAccount, UserRole, InventoryItem, HoursReportRow, WorkAssignment2, WorkerPayout, CAN_COLLECT } from '../types';
 import { todayStr, byNewest } from '../utils/storage';
 import { availableQuantity, issueQuantity } from '../utils/inventory';
 import { UserProfileModal } from './UserProfileModal';
@@ -16,14 +16,16 @@ interface UsersViewProps {
   inventory: InventoryItem[];
   hoursReportRows: HoursReportRow[];
   workAssignments: WorkAssignment2[];
+  payouts: WorkerPayout[];
   onSave: (u: UserAccount) => void;
   onDelete: (id: string) => void;
   onSetKit: (collectorId: string, picks: KitPick[]) => void;
+  onSavePayout: (personId: string, changes: { hourlyRate?: number; amountReleased?: number }) => void;
 }
 
 const ROLES: UserRole[] = ['Admin', 'Site Finder', 'Data Collector', 'Field Worker'];
 
-export const UsersView: React.FC<UsersViewProps> = ({ users, currentUser, inventory, hoursReportRows, workAssignments, onSave, onDelete, onSetKit }) => {
+export const UsersView: React.FC<UsersViewProps> = ({ users, currentUser, inventory, hoursReportRows, workAssignments, payouts, onSave, onDelete, onSetKit, onSavePayout }) => {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<UserAccount | null>(null);
   const [profileUser, setProfileUser] = useState<UserAccount | null>(null);
@@ -107,11 +109,13 @@ export const UsersView: React.FC<UsersViewProps> = ({ users, currentUser, invent
           inventory={inventory}
           hoursReportRows={hoursReportRows}
           workAssignments={workAssignments}
+          payouts={payouts}
           startInEditMode={profileEditMode}
           onClose={() => setProfileUser(null)}
           onSave={(u) => { onSave(u); setProfileUser(u); }}
           onSetKit={onSetKit}
           onOpenKit={() => setProfileKitOpen(true)}
+          onSavePayout={onSavePayout}
         />
       )}
 

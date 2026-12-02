@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma.js';
-import { toHoursReportRow, toWorkAssignment2 } from '../lib/mappers.js';
+import { toHoursReportRow, toWorkAssignment2, toWorkerPayout } from '../lib/mappers.js';
 import { nowIso, todayStr, uid } from '../lib/ids.js';
 import { syncHoursReportRows } from '../lib/hoursSync.js';
 
@@ -219,5 +219,38 @@ workV2Router.post('/hours-report/import', async (req, res) => {
   } catch (err) {
     console.error('POST /api/v2/hours-report/import failed:', err);
     res.status(500).json({ ok: false, error: 'Could not import the file. Nothing was changed.' });
+  }
+});
+
+// ---- worker payouts (rate + cumulative amount released, per worker) ----
+
+workV2Router.get('/payouts', async (_req, res) => {
+  try {
+    const rows = await prisma.workerPayout.findMany();
+    res.json({ ok: true, payouts: rows.map(toWorkerPayout) });
+  } catch (err) {
+    console.error('GET /api/v2/payouts failed:', err);
+    res.status(500).json({ ok: false, error: 'Could not load payouts.' });
+  }
+});
+
+workV2Router.patch('/payouts/:personId', async (req, res) => {
+  try {
+    const { hourlyRate, amountReleased } = req.body as { hourlyRate?: number; amountReleased?: number };
+    const now = nowIso();
+    const common = {
+      ...(hourlyRate !== undefined ? { hourlyRate } : {}),
+      ...(amountReleased !== undefined ? { amountReleased } : {}),
+      updatedAt: now,
+    };
+    const row = await prisma.workerPayout.upsert({
+      where: { personId: req.params.personId },
+      create: { personId: req.params.personId, hourlyRate: hourlyRate || 0, amountReleased: amountReleased || 0, updatedAt: now },
+      update: common,
+    });
+    res.json({ ok: true, payout: toWorkerPayout(row) });
+  } catch (err) {
+    console.error('PATCH /api/v2/payouts/:personId failed:', err);
+    res.status(500).json({ ok: false, error: 'Could not save the payout. Nothing was changed.' });
   }
 });

@@ -17,6 +17,7 @@ import type {
   SiteRequest,
   UserAccount,
   WorkAssignment2,
+  WorkerPayout,
 } from '../types';
 
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined) || 'http://localhost:4000';
@@ -143,3 +144,7 @@ export const updateHoursReportRow = (id: string, changes: { hoursCollected?: num
 export const importApprovedHours = (entries: { date: string; itemCode: string; hoursApproved: number }[], approvedBy: string) =>
   post<{ updated: number; unmatched: { date: string; itemCode: string }[] }>('/api/v2/hours-report/import', { entries, approvedBy });
 export const resyncHoursReport = () => post<{ before: number; after: number; created: number }>('/api/v2/hours-report/resync');
+
+export const getPayouts = () => request<{ payouts: WorkerPayout[] }>('/api/v2/payouts');
+export const savePayout = (personId: string, changes: { hourlyRate?: number; amountReleased?: number }) =>
+  patch<{ payout: WorkerPayout }>(`/api/v2/payouts/${personId}`, changes);

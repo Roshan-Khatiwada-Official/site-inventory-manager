@@ -15,6 +15,7 @@ import type {
   WorkAssignment2 as DbWorkAssignment2,
   WorkTask2 as DbWorkTask2,
   HoursReportRow as DbHoursReportRow,
+  WorkerPayout as DbWorkerPayout,
 } from '@prisma/client';
 import {
   ASSIGNMENT_STATUS_FROM_DB,
@@ -37,6 +38,7 @@ import type {
   WorkAssignment2,
   WorkTask2,
   HoursReportRow,
+  WorkerPayout,
 } from '../types.js';
 
 export function toUser(u: DbUser): UserAccount {
@@ -219,6 +221,10 @@ export function toHoursReportRow(r: DbHoursReportRow): HoursReportRow {
     createdAt: r.createdAt,
     updatedAt: r.updatedAt,
   };
+}
+
+export function toWorkerPayout(p: DbWorkerPayout): WorkerPayout {
+  return { id: p.id, personId: p.personId, hourlyRate: p.hourlyRate, amountReleased: p.amountReleased, updatedAt: p.updatedAt };
 }
 
 export function toSiteRequest(r: DbSiteRequest): SiteRequest {

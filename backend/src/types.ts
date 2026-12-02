@@ -187,6 +187,14 @@ export interface HoursReportRow {
   updatedAt: string;
 }
 
+export interface WorkerPayout {
+  id: string;
+  personId: string;
+  hourlyRate: number;
+  amountReleased: number;
+  updatedAt: string;
+}
+
 export interface AppData {
   sites: Site[];
   inventory: InventoryItem[];
