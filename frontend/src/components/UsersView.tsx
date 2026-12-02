@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Pencil, Trash2, X, ShieldCheck, Package, PlusCircle, MinusCircle } from 'lucide-react';
-import { UserAccount, UserRole, InventoryItem, CAN_COLLECT } from '../types';
+import { UserAccount, UserRole, InventoryItem, HoursReportRow, WorkAssignment2, CAN_COLLECT } from '../types';
 import { todayStr, byNewest } from '../utils/storage';
 import { availableQuantity, issueQuantity } from '../utils/inventory';
+import { UserProfileModal } from './UserProfileModal';
 
 export interface KitPick {
   itemId: string;
@@ -13,6 +14,8 @@ interface UsersViewProps {
   users: UserAccount[];
   currentUser: UserAccount;
   inventory: InventoryItem[];
+  hoursReportRows: HoursReportRow[];
+  workAssignments: WorkAssignment2[];
   onSave: (u: UserAccount) => void;
   onDelete: (id: string) => void;
   onSetKit: (collectorId: string, picks: KitPick[]) => void;
@@ -20,9 +23,12 @@ interface UsersViewProps {
 
 const ROLES: UserRole[] = ['Admin', 'Site Finder', 'Data Collector', 'Field Worker'];
 
-export const UsersView: React.FC<UsersViewProps> = ({ users, currentUser, inventory, onSave, onDelete, onSetKit }) => {
+export const UsersView: React.FC<UsersViewProps> = ({ users, currentUser, inventory, hoursReportRows, workAssignments, onSave, onDelete, onSetKit }) => {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<UserAccount | null>(null);
+  const [profileUser, setProfileUser] = useState<UserAccount | null>(null);
+  const [profileEditMode, setProfileEditMode] = useState(false);
+  const [profileKitOpen, setProfileKitOpen] = useState(false);
 
   return (
     <div className="space-y-4">
@@ -55,7 +61,10 @@ export const UsersView: React.FC<UsersViewProps> = ({ users, currentUser, invent
               {[...users].sort(byNewest).map(u => (
                 <tr key={u.id} className="hover:bg-slate-50">
                   <td className="px-4 py-2.5 font-medium text-slate-900">
-                    {u.name}{u.id === currentUser.id && <span className="ml-1 text-[10px] text-blue-600">(you)</span>}
+                    <button onClick={() => { setProfileUser(u); setProfileEditMode(false); }} className="hover:underline text-left">
+                      {u.name}
+                    </button>
+                    {u.id === currentUser.id && <span className="ml-1 text-[10px] text-blue-600">(you)</span>}
                     {u.address && <div className="text-[11px] text-slate-400 font-normal truncate max-w-[200px]">{u.address}</div>}
                   </td>
                   <td className="px-4 py-2.5 text-slate-600">
@@ -73,7 +82,7 @@ export const UsersView: React.FC<UsersViewProps> = ({ users, currentUser, invent
                     }`}>{u.status}</span>
                   </td>
                   <td className="px-4 py-2.5 text-right whitespace-nowrap">
-                    <button onClick={() => { setEditing(u); setOpen(true); }} title="Edit" className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-slate-100 rounded">
+                    <button onClick={() => { setProfileUser(u); setProfileEditMode(true); }} title="Edit" className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-slate-100 rounded">
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
                     <button onClick={() => onDelete(u.id)} title="Delete" className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-slate-100 rounded">
@@ -94,6 +103,29 @@ export const UsersView: React.FC<UsersViewProps> = ({ users, currentUser, invent
           onClose={() => setOpen(false)}
           onSave={(u) => { onSave(u); setOpen(false); }}
           onSetKit={onSetKit}
+        />
+      )}
+
+      {profileUser && (
+        <UserProfileModal
+          user={profileUser}
+          inventory={inventory}
+          hoursReportRows={hoursReportRows}
+          workAssignments={workAssignments}
+          startInEditMode={profileEditMode}
+          onClose={() => setProfileUser(null)}
+          onSave={(u) => { onSave(u); setProfileUser(u); }}
+          onSetKit={onSetKit}
+          onOpenKit={() => setProfileKitOpen(true)}
+        />
+      )}
+
+      {profileKitOpen && profileUser && (
+        <KitModal
+          collector={profileUser}
+          inventory={inventory}
+          onClose={() => setProfileKitOpen(false)}
+          onSave={(picks) => { onSetKit(profileUser.id, picks); setProfileKitOpen(false); }}
         />
       )}
     </div>

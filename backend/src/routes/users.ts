@@ -4,6 +4,7 @@ import { toUser, inventoryItemInclude, toInventoryItem } from '../lib/mappers.js
 import { ROLE_TO_DB } from '../lib/enums.js';
 import { hashPassword } from '../lib/auth.js';
 import { nowIso, todayStr } from '../lib/ids.js';
+import { syncHoursReportRows } from '../lib/hoursSync.js';
 import type { UserAccount } from '../types.js';
 
 export const usersRouter = Router();
@@ -121,6 +122,7 @@ usersRouter.post('/:id/kit', async (req, res) => {
       }
     });
 
+    await syncHoursReportRows();
     const users = await prisma.user.findMany({ select: { id: true, name: true } });
     const nameById = new Map(users.map(u => [u.id, u.name]));
     const items = await prisma.inventoryItem.findMany({ include: inventoryItemInclude });

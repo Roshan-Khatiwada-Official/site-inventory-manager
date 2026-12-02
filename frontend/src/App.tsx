@@ -21,11 +21,9 @@ import { SitesView } from './components/SitesView';
 import { InventoryView } from './components/InventoryView';
 import { AssignmentsView } from './components/AssignmentsView';
 import { RequestsView } from './components/RequestsView';
-import { ReportsView } from './components/ReportsView';
-import { CollectionReportView } from './components/CollectionReportView';
+import { ReportsHubView } from './components/ReportsHubView';
 import { AvailableSitesView } from './components/AvailableSitesView';
 import { MyWorkV2View } from './components/MyWorkV2View';
-import { HoursReportView } from './components/HoursReportView';
 import { UsersView } from './components/UsersView';
 import { ProfileModal } from './components/ProfileModal';
 import { LoadingOverlay } from './components/LoadingOverlay';
@@ -484,18 +482,14 @@ export default function App() {
           <RequestsView requests={requests} onDecide={decideRequest} />
         )}
         {role === 'Admin' && activeTab === 'reports' && (
-          <ReportsView sites={sites} assignments={assignments} users={users} />
-        )}
-        {role === 'Admin' && activeTab === 'shootreport' && (
-          <CollectionReportView assignments={assignments} sites={sites} inventory={inventory} />
-        )}
-        {role === 'Admin' && activeTab === 'hoursreport' && (
-          <HoursReportView
-            rows={hoursReportRows}
-            workAssignments={workAssignments2}
+          <ReportsHubView
+            sites={sites}
+            assignments={assignments}
             users={users}
-            onUpdateRow={updateHoursReportRow}
-            onImport={importApprovedHours}
+            inventory={inventory}
+            hoursReportRows={hoursReportRows}
+            onUpdateHoursRow={updateHoursReportRow}
+            onImportHours={importApprovedHours}
           />
         )}
         {role === 'Admin' && activeTab === 'users' && (
@@ -503,6 +497,8 @@ export default function App() {
             users={users}
             currentUser={currentUser}
             inventory={inventory}
+            hoursReportRows={hoursReportRows}
+            workAssignments={workAssignments2}
             onSave={saveUser}
             onDelete={deleteUser}
             onSetKit={setCollectorKit}
@@ -560,7 +556,7 @@ export default function App() {
 }
 
 function roleTabIds(role: UserAccount['role']): string[] {
-  if (role === 'Admin') return ['sites', 'inventory', 'assignments', 'requests', 'reports', 'shootreport', 'hoursreport', 'users'];
+  if (role === 'Admin') return ['sites', 'inventory', 'assignments', 'requests', 'reports', 'users'];
   if (role === 'Site Finder') return ['mysites'];
   if (role === 'Field Worker') return ['mysites', 'available', 'mywork'];
   return ['available', 'mywork'];
