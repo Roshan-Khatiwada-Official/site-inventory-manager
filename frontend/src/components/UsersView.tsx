@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Pencil, Trash2, X, ShieldCheck, Package, PlusCircle, MinusCircle } from 'lucide-react';
+import { Plus, Trash2, X, ShieldCheck, Package, PlusCircle, MinusCircle } from 'lucide-react';
 import { UserAccount, UserRole, InventoryItem, HoursReportRow, WorkAssignment2, CAN_COLLECT } from '../types';
 import { todayStr, byNewest } from '../utils/storage';
 import { availableQuantity, issueQuantity } from '../utils/inventory';
@@ -59,11 +59,9 @@ export const UsersView: React.FC<UsersViewProps> = ({ users, currentUser, invent
             </thead>
             <tbody className="divide-y divide-slate-100">
               {[...users].sort(byNewest).map(u => (
-                <tr key={u.id} className="hover:bg-slate-50">
+                <tr key={u.id} onClick={() => { setProfileUser(u); setProfileEditMode(false); }} className="hover:bg-slate-50 cursor-pointer">
                   <td className="px-4 py-2.5 font-medium text-slate-900">
-                    <button onClick={() => { setProfileUser(u); setProfileEditMode(false); }} className="hover:underline text-left">
-                      {u.name}
-                    </button>
+                    {u.name}
                     {u.id === currentUser.id && <span className="ml-1 text-[10px] text-blue-600">(you)</span>}
                     {u.address && <div className="text-[11px] text-slate-400 font-normal truncate max-w-[200px]">{u.address}</div>}
                   </td>
@@ -82,10 +80,7 @@ export const UsersView: React.FC<UsersViewProps> = ({ users, currentUser, invent
                     }`}>{u.status}</span>
                   </td>
                   <td className="px-4 py-2.5 text-right whitespace-nowrap">
-                    <button onClick={() => { setProfileUser(u); setProfileEditMode(true); }} title="Edit" className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-slate-100 rounded">
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                    <button onClick={() => onDelete(u.id)} title="Delete" className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-slate-100 rounded">
+                    <button onClick={(e) => { e.stopPropagation(); onDelete(u.id); }} title="Delete" className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-slate-100 rounded">
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </td>

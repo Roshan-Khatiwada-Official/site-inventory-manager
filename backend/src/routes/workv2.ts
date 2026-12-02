@@ -123,6 +123,20 @@ workV2Router.post('/hours-report/resync', async (_req, res) => {
   }
 });
 
+// Wipe every existing Hours Report row (e.g. to drop a historical backfill
+// the admin doesn't want) without touching InventoryLog itself. New
+// checkouts/check-ins still populate the report going forward as usual —
+// this only clears what's already in hours_report_rows right now.
+workV2Router.delete('/hours-report', async (_req, res) => {
+  try {
+    const { count } = await prisma.hoursReportRow.deleteMany({});
+    res.json({ ok: true, deleted: count });
+  } catch (err) {
+    console.error('DELETE /api/v2/hours-report failed:', err);
+    res.status(500).json({ ok: false, error: 'Could not clear the hours report.' });
+  }
+});
+
 workV2Router.get('/hours-report', async (req, res) => {
   try {
     const personId = req.query.personId as string | undefined;
