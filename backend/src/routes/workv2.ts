@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { toHoursReportRow, toWorkAssignment2 } from '../lib/mappers.js';
 import { nowIso, todayStr, uid } from '../lib/ids.js';
+import { syncHoursReportRows } from '../lib/hoursSync.js';
 
 export const workV2Router = Router();
 
@@ -105,6 +106,22 @@ workV2Router.delete('/assignments/:id', async (req, res) => {
 });
 
 // ---- hours report (admin-filled, auto-seeded from checkout/checkin) ----
+
+// One-time (or occasional) backfill: walks the ENTIRE InventoryLog history
+// and makes sure every camera-loan day has an HoursReportRow, including
+// loans that happened before this feature existed. Safe to call any time —
+// additive only, never overwrites hours an admin already entered.
+workV2Router.post('/hours-report/resync', async (_req, res) => {
+  try {
+    const before = await prisma.hoursReportRow.count();
+    await syncHoursReportRows();
+    const after = await prisma.hoursReportRow.count();
+    res.json({ ok: true, before, after, created: after - before });
+  } catch (err) {
+    console.error('POST /api/v2/hours-report/resync failed:', err);
+    res.status(500).json({ ok: false, error: 'Could not resync the hours report.' });
+  }
+});
 
 workV2Router.get('/hours-report', async (req, res) => {
   try {

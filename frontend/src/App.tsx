@@ -394,6 +394,11 @@ export default function App() {
     async () => { const { rows } = await api.getHoursReport(); setHoursReportRows(rows); },
     (r) => `Updated ${r.updated} row${r.updated === 1 ? '' : 's'}.${r.unmatched.length ? ` ${r.unmatched.length} row(s) had no matching date+camera.` : ''}`
   ));
+  const resyncHoursReport = () => withBusy(() => runAction(
+    () => api.resyncHoursReport(),
+    async () => { const { rows } = await api.getHoursReport(); setHoursReportRows(rows); },
+    (r) => r.created > 0 ? `Added ${r.created} missing row(s) from history.` : 'Already up to date — nothing missing.'
+  ));
   const pendingRequestCount = requests.filter(r => r.status === 'Pending').length;
   const canFind = currentUser ? CAN_FIND_SITES.includes(currentUser.role) : false;
   const canCollect = currentUser ? CAN_COLLECT.includes(currentUser.role) : false;
@@ -490,6 +495,7 @@ export default function App() {
             hoursReportRows={hoursReportRows}
             onUpdateHoursRow={updateHoursReportRow}
             onImportHours={importApprovedHours}
+            onResyncHours={resyncHoursReport}
           />
         )}
         {role === 'Admin' && activeTab === 'users' && (

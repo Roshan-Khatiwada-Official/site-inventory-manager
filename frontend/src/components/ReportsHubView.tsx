@@ -12,6 +12,7 @@ interface ReportsHubViewProps {
   hoursReportRows: HoursReportRow[];
   onUpdateHoursRow: (id: string, changes: { hoursCollected?: number | null; hoursApproved?: number | null }) => void;
   onImportHours: (entries: { date: string; itemCode: string; hoursApproved: number }[]) => void;
+  onResyncHours: () => void;
 }
 
 const SECTIONS = [
@@ -21,7 +22,7 @@ const SECTIONS = [
 ] as const;
 
 export const ReportsHubView: React.FC<ReportsHubViewProps> = ({
-  sites, assignments, users, inventory, hoursReportRows, onUpdateHoursRow, onImportHours,
+  sites, assignments, users, inventory, hoursReportRows, onUpdateHoursRow, onImportHours, onResyncHours,
 }) => {
   const [section, setSection] = useState<typeof SECTIONS[number]['id']>('overview');
 
@@ -39,7 +40,7 @@ export const ReportsHubView: React.FC<ReportsHubViewProps> = ({
       {section === 'overview' && <ReportsView sites={sites} assignments={assignments} users={users} />}
       {section === 'shootlog' && <CollectionReportView assignments={assignments} sites={sites} inventory={inventory} />}
       {section === 'hours' && (
-        <HoursReportView rows={hoursReportRows} onUpdateRow={onUpdateHoursRow} onImport={onImportHours} />
+        <HoursReportView rows={hoursReportRows} onUpdateRow={onUpdateHoursRow} onImport={onImportHours} onResync={onResyncHours} />
       )}
     </div>
   );

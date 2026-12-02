@@ -142,3 +142,4 @@ export const updateHoursReportRow = (id: string, changes: { hoursCollected?: num
   patch<{ row: HoursReportRow }>(`/api/v2/hours-report/${id}`, changes);
 export const importApprovedHours = (entries: { date: string; itemCode: string; hoursApproved: number }[], approvedBy: string) =>
   post<{ updated: number; unmatched: { date: string; itemCode: string }[] }>('/api/v2/hours-report/import', { entries, approvedBy });
+export const resyncHoursReport = () => post<{ before: number; after: number; created: number }>('/api/v2/hours-report/resync');

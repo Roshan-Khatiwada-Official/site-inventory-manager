@@ -1,11 +1,12 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Upload } from 'lucide-react';
+import { RefreshCw, Upload } from 'lucide-react';
 import { HoursReportRow } from '../types';
 
 interface HoursReportViewProps {
   rows: HoursReportRow[];
   onUpdateRow: (id: string, changes: { hoursCollected?: number | null; hoursApproved?: number | null }) => void;
   onImport: (entries: { date: string; itemCode: string; hoursApproved: number }[]) => void;
+  onResync: () => void;
 }
 
 function parseCsv(text: string): { date: string; itemCode: string; hoursApproved: number }[] {
@@ -53,7 +54,7 @@ function NumberCell({ value, onSave }: { value?: number; onSave: (v: number | nu
   );
 }
 
-export const HoursReportView: React.FC<HoursReportViewProps> = ({ rows, onUpdateRow, onImport }) => {
+export const HoursReportView: React.FC<HoursReportViewProps> = ({ rows, onUpdateRow, onImport, onResync }) => {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
@@ -79,8 +80,12 @@ export const HoursReportView: React.FC<HoursReportViewProps> = ({ rows, onUpdate
         <label className="text-xs text-slate-500">To <input type="date" value={to} onChange={e => setTo(e.target.value)} className="ml-1 px-2 py-1 border border-slate-300 rounded-md text-xs" /></label>
         <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden"
           onChange={e => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''; }} />
+        <button onClick={onResync} title="Pull in any checkout/checkin day missing from this report"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg ml-auto">
+          <RefreshCw className="w-3.5 h-3.5" /> Resync from history
+        </button>
         <button onClick={() => fileRef.current?.click()}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-lg ml-auto">
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-lg">
           <Upload className="w-3.5 h-3.5" /> Import approved hours (CSV)
         </button>
       </div>
