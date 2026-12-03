@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { UserAccount, HoursReportRow, WorkerPayout, ApprovedPayRates, CAN_COLLECT } from '../types';
+import { resolveAmountExpression } from '../utils/amount';
 
 interface PaymentsReportViewProps {
   users: UserAccount[];
@@ -14,9 +15,10 @@ function RateInput({ value, onCommit }: { value: number; onCommit: (v: number) =
   const [draft, setDraft] = useState(String(value));
   useEffect(() => { setDraft(String(value)); }, [value]);
   return (
-    <input type="number" step="0.01" value={draft} onChange={e => setDraft(e.target.value)}
-      onBlur={() => onCommit(Number(draft) || 0)}
-      className="w-20 px-2 py-1 border border-slate-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+    <input type="text" inputMode="decimal" value={draft} onChange={e => setDraft(e.target.value)}
+      onBlur={() => onCommit(resolveAmountExpression(value, draft))}
+      title='Type a plain number to replace it, or "+350" / "-200" to add/subtract from the current value'
+      className="w-24 px-2 py-1 border border-slate-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
   );
 }
 

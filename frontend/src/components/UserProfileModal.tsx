@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Pencil, X, ShieldCheck, Package, Clock3, User as UserIcon } from 'lucide-react';
 import { UserAccount, UserRole, InventoryItem, HoursReportRow, WorkAssignment2, WorkerPayout, ApprovedPayRates, CAN_COLLECT } from '../types';
 import { todayStr } from '../utils/storage';
+import { resolveAmountExpression } from '../utils/amount';
 import { MiniBarChart } from './MiniBarChart';
 import { KitPick } from './UsersView';
 
@@ -350,7 +351,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                 <td className="px-3 py-2 font-semibold text-slate-800">{hoursCollectedInRange.toFixed(1)}</td>
                                 <td className="px-3 py-2 font-semibold text-blue-600">{amountToBeReleased.toFixed(2)}</td>
                                 <td className="px-3 py-2">
-                                  <input type="number" step="0.01" value={releasedDraft} onChange={e => setReleasedDraft(e.target.value)}
+                                  <input type="text" inputMode="decimal" value={releasedDraft} onChange={e => setReleasedDraft(e.target.value)}
+                                    onBlur={() => setReleasedDraft(String(resolveAmountExpression(payout?.amountReleased ?? 0, releasedDraft)))}
+                                    title='Type a plain number to replace it, or "+350" / "-200" to add/subtract from the current value'
                                     className="w-24 px-2 py-1 border border-slate-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
                                 </td>
                                 <td className="px-3 py-2 font-semibold text-emerald-600">{remaining.toFixed(2)}</td>
@@ -396,7 +399,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                 <td className="px-3 py-2 font-semibold text-blue-600">{amountOfHours.toFixed(2)}</td>
                                 <td className="px-3 py-2 font-semibold text-red-600">{rejectedHoursInRange.toFixed(1)}{subtractRejected ? <span className="text-slate-400 font-normal"> (−{rejectedDeduction.toFixed(2)})</span> : null}</td>
                                 <td className="px-3 py-2">
-                                  <input type="number" step="0.01" value={releasedApprovedDraft} onChange={e => setReleasedApprovedDraft(e.target.value)}
+                                  <input type="text" inputMode="decimal" value={releasedApprovedDraft} onChange={e => setReleasedApprovedDraft(e.target.value)}
+                                    onBlur={() => setReleasedApprovedDraft(String(resolveAmountExpression(payout?.amountReleasedApproved ?? 0, releasedApprovedDraft)))}
+                                    title='Type a plain number to replace it, or "+350" / "-200" to add/subtract from the current value'
                                     className="w-24 px-2 py-1 border border-slate-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
                                 </td>
                                 <td className="px-3 py-2 font-semibold text-emerald-600">{approvedTotal.toFixed(2)}</td>
