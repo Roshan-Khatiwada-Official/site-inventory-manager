@@ -10,8 +10,12 @@ interface ReportsHubViewProps {
   users: UserAccount[];
   inventory: InventoryItem[];
   hoursReportRows: HoursReportRow[];
-  onUpdateHoursRow: (id: string, changes: { hoursCollected?: number | null; hoursApproved?: number | null }) => void;
-  onImportHours: (entries: { date: string; itemCode: string; hoursApproved: number }[]) => void;
+  onUpdateHoursRow: (id: string, changes: {
+    hoursCollected?: number | null; hoursApproved?: number | null;
+    hoursUploaded?: number | null; hoursRaw?: number | null;
+    hoursEasy?: number | null; hoursMedium?: number | null; hoursHard?: number | null;
+  }) => void;
+  onImportHours: (entries: { date: string; itemCode: string; hoursUploaded?: number; hoursRaw?: number; hoursEasy?: number; hoursMedium?: number; hoursHard?: number }[]) => void;
   onResyncHours: () => void;
 }
 

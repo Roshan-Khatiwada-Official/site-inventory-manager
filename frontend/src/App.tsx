@@ -10,6 +10,7 @@ import {
   WorkAssignment2,
   HoursReportRow,
   WorkerPayout,
+  ApprovedPayRates,
   CAN_FIND_SITES,
   CAN_COLLECT,
 } from './types';
@@ -43,6 +44,7 @@ export default function App() {
   const [workAssignments2, setWorkAssignments2] = useState<WorkAssignment2[]>([]);
   const [hoursReportRows, setHoursReportRows] = useState<HoursReportRow[]>([]);
   const [payouts, setPayouts] = useState<WorkerPayout[]>([]);
+  const [approvedRates, setApprovedRates] = useState<ApprovedPayRates>({ easyRate: 0, mediumRate: 0, hardRate: 0, updatedAt: '' });
   const [initialLoadDone, setInitialLoadDone] = useState(false);
   const [initialLoadError, setInitialLoadError] = useState<string | null>(null);
 
@@ -85,8 +87,8 @@ export default function App() {
   const busyRef = useRef(false); // an action is in flight — skip the poll so it can't clobber it
   const loadAll = async (opts?: { silent?: boolean }) => {
     try {
-      const [{ data }, { logs }, { assignments: wa2 }, { rows: hours }, { payouts: payoutRows }] = await Promise.all([
-        api.getAllData(), api.getInventoryLogs(), api.getWorkAssignments2(), api.getHoursReport(), api.getPayouts(),
+      const [{ data }, { logs }, { assignments: wa2 }, { rows: hours }, { payouts: payoutRows }, { rates }] = await Promise.all([
+        api.getAllData(), api.getInventoryLogs(), api.getWorkAssignments2(), api.getHoursReport(), api.getPayouts(), api.getApprovedRates(),
       ]);
       setSites(data.sites);
       setInventory(data.inventory);
@@ -97,6 +99,7 @@ export default function App() {
       setWorkAssignments2(wa2);
       setHoursReportRows(hours);
       setPayouts(payoutRows);
+      setApprovedRates(rates);
       setCurrentUser(prev => (prev ? data.users.find(u => u.id === prev.id) || null : null));
       setInitialLoadError(null);
       return true;
@@ -388,11 +391,15 @@ export default function App() {
     () => setWorkAssignments2(prev => prev.filter(a => a.id !== assignmentId)),
     'Removed from My Work.'
   ));
-  const updateHoursReportRow = (id: string, changes: { hoursCollected?: number | null; hoursApproved?: number | null }) => withBusy(() => runAction(
+  const updateHoursReportRow = (id: string, changes: {
+    hoursCollected?: number | null; hoursApproved?: number | null;
+    hoursUploaded?: number | null; hoursRaw?: number | null;
+    hoursEasy?: number | null; hoursMedium?: number | null; hoursHard?: number | null;
+  }) => withBusy(() => runAction(
     () => api.updateHoursReportRow(id, { ...changes, approvedBy: currentUser?.name || 'Admin' }),
     ({ row }) => setHoursReportRows(prev => prev.map(r => (r.id === row.id ? row : r))),
   ));
-  const importApprovedHours = (entries: { date: string; itemCode: string; hoursApproved: number }[]) => withBusy(() => runAction(
+  const importApprovedHours = (entries: { date: string; itemCode: string; hoursUploaded?: number; hoursRaw?: number; hoursEasy?: number; hoursMedium?: number; hoursHard?: number }[]) => withBusy(() => runAction(
     () => api.importApprovedHours(entries, currentUser?.name || 'Admin'),
     async () => { const { rows } = await api.getHoursReport(); setHoursReportRows(rows); },
     (r) => `Updated ${r.updated} row${r.updated === 1 ? '' : 's'}.${r.unmatched.length ? ` ${r.unmatched.length} row(s) had no matching date+camera.` : ''}`
@@ -402,9 +409,14 @@ export default function App() {
     async () => { const { rows } = await api.getHoursReport(); setHoursReportRows(rows); },
     (r) => r.created > 0 ? `Added ${r.created} missing row(s) from history.` : 'Already up to date — nothing missing.'
   ));
-  const savePayout = (personId: string, changes: { hourlyRate?: number; amountReleased?: number }) => withBusy(() => runAction(
+  const savePayout = (personId: string, changes: { hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number }) => withBusy(() => runAction(
     () => api.savePayout(personId, changes),
     ({ payout }) => setPayouts(prev => (prev.some(p => p.personId === payout.personId) ? prev.map(p => (p.personId === payout.personId ? payout : p)) : [...prev, payout])),
+    'Saved.'
+  ));
+  const saveApprovedRates = (changes: { easyRate?: number; mediumRate?: number; hardRate?: number }) => withBusy(() => runAction(
+    () => api.saveApprovedRates(changes),
+    ({ rates }) => setApprovedRates(rates),
     'Saved.'
   ));
   const pendingRequestCount = requests.filter(r => r.status === 'Pending').length;
@@ -514,10 +526,12 @@ export default function App() {
             hoursReportRows={hoursReportRows}
             workAssignments={workAssignments2}
             payouts={payouts}
+            approvedRates={approvedRates}
             onSave={saveUser}
             onDelete={deleteUser}
             onSetKit={setCollectorKit}
             onSavePayout={savePayout}
+            onSaveApprovedRates={saveApprovedRates}
           />
         )}
 

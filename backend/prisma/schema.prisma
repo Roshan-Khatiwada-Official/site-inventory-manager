@@ -300,6 +300,18 @@ model HoursReportRow {
   personName     String   @default("")
   hoursCollected Float?
   hoursApproved  Float?
+  // Vendor-file-upload QC breakdown (all optional, filled in via bulk import):
+  // hoursUploaded = total footage uploaded by vendor for this date+camera
+  // hoursRaw      = of that, how much passed the raw/initial QC check
+  // hoursEasy/Medium/Hard = of the raw-passed footage, how much was approved
+  //                         at each difficulty tier (their sum = approved hours)
+  // notQcdHours = hoursUploaded - hoursRaw (uploaded but not yet QC'd)
+  // rejectedHours = hoursRaw - (easy+medium+hard) (QC'd but rejected, invalid video)
+  hoursUploaded  Float?
+  hoursRaw       Float?
+  hoursEasy      Float?
+  hoursMedium    Float?
+  hoursHard      Float?
   approvedAt     String?
   approvedBy     String?
   createdAt      String
@@ -319,9 +331,25 @@ model WorkerPayout {
   personId       String @unique
   hourlyRate     Float  @default(0)
   amountReleased Float  @default(0)
+  // "Pay for Approved" tab — separate running ledger from the vendor-pay
+  // fields above, paid out against easy/medium/hard QC'd hours instead.
+  amountReleasedApproved Float @default(0)
   updatedAt      String
 
   @@map("worker_payouts")
+}
+
+// Single global row holding the per-hour pay rates for the "Pay for
+// Approved" tab (Easy/Medium/Hard) — shared across all workers, unlike
+// WorkerPayout.hourlyRate which is per-worker.
+model ApprovedPayRates {
+  id         String @id @default("global")
+  easyRate   Float  @default(0)
+  mediumRate Float  @default(0)
+  hardRate   Float  @default(0)
+  updatedAt  String
+
+  @@map("approved_pay_rates")
 }
 
 model SiteRequest {

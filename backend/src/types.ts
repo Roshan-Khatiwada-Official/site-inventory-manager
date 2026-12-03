@@ -181,6 +181,11 @@ export interface HoursReportRow {
   personName: string;
   hoursCollected?: number;
   hoursApproved?: number;
+  hoursUploaded?: number;
+  hoursRaw?: number;
+  hoursEasy?: number;
+  hoursMedium?: number;
+  hoursHard?: number;
   approvedAt?: string;
   approvedBy?: string;
   createdAt: string;
@@ -192,6 +197,14 @@ export interface WorkerPayout {
   personId: string;
   hourlyRate: number;
   amountReleased: number;
+  amountReleasedApproved: number;
+  updatedAt: string;
+}
+
+export interface ApprovedPayRates {
+  easyRate: number;
+  mediumRate: number;
+  hardRate: number;
   updatedAt: string;
 }
 

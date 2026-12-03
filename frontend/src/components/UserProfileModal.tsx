@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Pencil, X, ShieldCheck, Package, Clock3, User as UserIcon } from 'lucide-react';
-import { UserAccount, UserRole, InventoryItem, HoursReportRow, WorkAssignment2, WorkerPayout, CAN_COLLECT } from '../types';
+import { UserAccount, UserRole, InventoryItem, HoursReportRow, WorkAssignment2, WorkerPayout, ApprovedPayRates, CAN_COLLECT } from '../types';
 import { todayStr } from '../utils/storage';
 import { MiniBarChart } from './MiniBarChart';
 import { KitPick } from './UsersView';
@@ -13,16 +13,18 @@ interface UserProfileModalProps {
   hoursReportRows: HoursReportRow[];
   workAssignments: WorkAssignment2[];
   payouts: WorkerPayout[];
+  approvedRates: ApprovedPayRates;
   startInEditMode?: boolean;
   onClose: () => void;
   onSave: (u: UserAccount) => void;
   onSetKit: (collectorId: string, picks: KitPick[]) => void;
   onOpenKit: () => void;
-  onSavePayout: (personId: string, changes: { hourlyRate?: number; amountReleased?: number }) => void;
+  onSavePayout: (personId: string, changes: { hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number }) => void;
+  onSaveApprovedRates: (changes: { easyRate?: number; mediumRate?: number; hardRate?: number }) => void;
 }
 
 export const UserProfileModal: React.FC<UserProfileModalProps> = ({
-  user, inventory, hoursReportRows, workAssignments, payouts, startInEditMode, onClose, onSave, onOpenKit, onSavePayout,
+  user, inventory, hoursReportRows, workAssignments, payouts, approvedRates, startInEditMode, onClose, onSave, onOpenKit, onSavePayout, onSaveApprovedRates,
 }) => {
   const [editing, setEditing] = useState(!!startInEditMode);
   const [name, setName] = useState(user.name);
@@ -37,15 +39,26 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   const payout = payouts.find(p => p.personId === user.id);
+  const [payTab, setPayTab] = useState<'vendor' | 'approved'>('vendor');
   const [payoutFrom, setPayoutFrom] = useState('');
   const [payoutTo, setPayoutTo] = useState('');
   const [rateDraft, setRateDraft] = useState(String(payout?.hourlyRate ?? 0));
   const [releasedDraft, setReleasedDraft] = useState(String(payout?.amountReleased ?? 0));
+  const [releasedApprovedDraft, setReleasedApprovedDraft] = useState(String(payout?.amountReleasedApproved ?? 0));
+  const [easyRateDraft, setEasyRateDraft] = useState(String(approvedRates.easyRate ?? 0));
+  const [mediumRateDraft, setMediumRateDraft] = useState(String(approvedRates.mediumRate ?? 0));
+  const [hardRateDraft, setHardRateDraft] = useState(String(approvedRates.hardRate ?? 0));
   useEffect(() => {
     setRateDraft(String(payout?.hourlyRate ?? 0));
     setReleasedDraft(String(payout?.amountReleased ?? 0));
+    setReleasedApprovedDraft(String(payout?.amountReleasedApproved ?? 0));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user.id]);
+  useEffect(() => {
+    setEasyRateDraft(String(approvedRates.easyRate ?? 0));
+    setMediumRateDraft(String(approvedRates.mediumRate ?? 0));
+    setHardRateDraft(String(approvedRates.hardRate ?? 0));
+  }, [approvedRates]);
 
   useEffect(() => {
     setName(user.name); setLoginId(user.loginId);
@@ -95,6 +108,21 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const amountReleased = Number(releasedDraft) || 0;
   const remaining = amountToBeReleased - amountReleased;
   const savePayout = () => onSavePayout(user.id, { hourlyRate: rate, amountReleased });
+
+  const easySum = payoutRows.reduce((s, r) => s + (r.hoursEasy || 0), 0);
+  const mediumSum = payoutRows.reduce((s, r) => s + (r.hoursMedium || 0), 0);
+  const hardSum = payoutRows.reduce((s, r) => s + (r.hoursHard || 0), 0);
+  const easyRate = Number(easyRateDraft) || 0;
+  const mediumRate = Number(mediumRateDraft) || 0;
+  const hardRate = Number(hardRateDraft) || 0;
+  const amountOfHours = easySum * easyRate + mediumSum * mediumRate + hardSum * hardRate;
+  const amountReleasedApproved = Number(releasedApprovedDraft) || 0;
+  const approvedTotal = amountOfHours - amountReleasedApproved;
+  const grandTotal = approvedTotal + remaining;
+  const saveApprovedPayout = () => {
+    onSavePayout(user.id, { amountReleasedApproved });
+    onSaveApprovedRates({ easyRate, mediumRate, hardRate });
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-900/60 backdrop-blur-sm sm:p-4">
@@ -241,38 +269,93 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       <div className="flex items-center gap-2 flex-wrap">
                         <label className="text-[11px] text-slate-500">From <input type="date" value={payoutFrom} onChange={e => setPayoutFrom(e.target.value)} className="ml-1 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
                         <label className="text-[11px] text-slate-500">To <input type="date" value={payoutTo} onChange={e => setPayoutTo(e.target.value)} className="ml-1 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
-                        <label className="text-[11px] text-slate-500">Rate/hour <input type="number" step="0.01" value={rateDraft} onChange={e => setRateDraft(e.target.value)} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
                       </div>
                     </div>
-                    <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
-                      <table className="w-full text-xs">
-                        <thead className="bg-slate-50 text-slate-500 text-left">
-                          <tr>
-                            <th className="px-3 py-2 font-semibold">SN</th>
-                            <th className="px-3 py-2 font-semibold">Hours Collected</th>
-                            <th className="px-3 py-2 font-semibold">Amount to be Released</th>
-                            <th className="px-3 py-2 font-semibold">Amount Released</th>
-                            <th className="px-3 py-2 font-semibold">Remaining with Operator</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          <tr className="border-t border-slate-100">
-                            <td className="px-3 py-2">1</td>
-                            <td className="px-3 py-2 font-semibold text-slate-800">{hoursCollectedInRange.toFixed(1)}</td>
-                            <td className="px-3 py-2 font-semibold text-blue-600">{amountToBeReleased.toFixed(2)}</td>
-                            <td className="px-3 py-2">
-                              <input type="number" step="0.01" value={releasedDraft} onChange={e => setReleasedDraft(e.target.value)}
-                                className="w-24 px-2 py-1 border border-slate-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                            </td>
-                            <td className="px-3 py-2 font-semibold text-emerald-600">{remaining.toFixed(2)}</td>
-                          </tr>
-                        </tbody>
-                      </table>
+
+                    <div className="flex gap-1 mb-3 border-b border-slate-200">
+                      <button onClick={() => setPayTab('vendor')}
+                        className={`px-3 py-1.5 text-xs font-semibold rounded-t-lg ${payTab === 'vendor' ? 'bg-white border border-b-0 border-slate-200 text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}>
+                        Pay for Vendor
+                      </button>
+                      <button onClick={() => setPayTab('approved')}
+                        className={`px-3 py-1.5 text-xs font-semibold rounded-t-lg ${payTab === 'approved' ? 'bg-white border border-b-0 border-slate-200 text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}>
+                        Pay for Approved
+                      </button>
                     </div>
-                    <button onClick={savePayout}
-                      className="mt-2 px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg">
-                      Save
-                    </button>
+
+                    {payTab === 'vendor' ? (
+                      <>
+                        <label className="text-[11px] text-slate-500 block mb-2">Rate/hour <input type="number" step="0.01" value={rateDraft} onChange={e => setRateDraft(e.target.value)} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
+                        <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+                          <table className="w-full text-xs">
+                            <thead className="bg-slate-50 text-slate-500 text-left">
+                              <tr>
+                                <th className="px-3 py-2 font-semibold">SN</th>
+                                <th className="px-3 py-2 font-semibold">Hours Collected</th>
+                                <th className="px-3 py-2 font-semibold">Amount to be Released</th>
+                                <th className="px-3 py-2 font-semibold">Amount Released</th>
+                                <th className="px-3 py-2 font-semibold">Remaining with Operator</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              <tr className="border-t border-slate-100">
+                                <td className="px-3 py-2">1</td>
+                                <td className="px-3 py-2 font-semibold text-slate-800">{hoursCollectedInRange.toFixed(1)}</td>
+                                <td className="px-3 py-2 font-semibold text-blue-600">{amountToBeReleased.toFixed(2)}</td>
+                                <td className="px-3 py-2">
+                                  <input type="number" step="0.01" value={releasedDraft} onChange={e => setReleasedDraft(e.target.value)}
+                                    className="w-24 px-2 py-1 border border-slate-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                                </td>
+                                <td className="px-3 py-2 font-semibold text-emerald-600">{remaining.toFixed(2)}</td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                        <button onClick={savePayout}
+                          className="mt-2 px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg">
+                          Save
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex items-center gap-2 flex-wrap mb-2">
+                          <label className="text-[11px] text-slate-500">Easy rate <input type="number" step="0.01" value={easyRateDraft} onChange={e => setEasyRateDraft(e.target.value)} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
+                          <label className="text-[11px] text-slate-500">Medium rate <input type="number" step="0.01" value={mediumRateDraft} onChange={e => setMediumRateDraft(e.target.value)} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
+                          <label className="text-[11px] text-slate-500">Hard rate <input type="number" step="0.01" value={hardRateDraft} onChange={e => setHardRateDraft(e.target.value)} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
+                          <span className="text-[10px] text-slate-400">(shared across all workers)</span>
+                        </div>
+                        <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+                          <table className="w-full text-xs">
+                            <thead className="bg-slate-50 text-slate-500 text-left">
+                              <tr>
+                                <th className="px-3 py-2 font-semibold">SN</th>
+                                <th className="px-3 py-2 font-semibold">Amount (of Hours)</th>
+                                <th className="px-3 py-2 font-semibold">Amount Released (Salary)</th>
+                                <th className="px-3 py-2 font-semibold">Total</th>
+                                <th className="px-3 py-2 font-semibold">Grand Total</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              <tr className="border-t border-slate-100">
+                                <td className="px-3 py-2">1</td>
+                                <td className="px-3 py-2 font-semibold text-blue-600">{amountOfHours.toFixed(2)}</td>
+                                <td className="px-3 py-2">
+                                  <input type="number" step="0.01" value={releasedApprovedDraft} onChange={e => setReleasedApprovedDraft(e.target.value)}
+                                    className="w-24 px-2 py-1 border border-slate-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                                </td>
+                                <td className="px-3 py-2 font-semibold text-emerald-600">{approvedTotal.toFixed(2)}</td>
+                                <td className="px-3 py-2 font-semibold text-indigo-600">{grandTotal.toFixed(2)}</td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                        <p className="text-[10px] text-slate-400 mt-1">Grand Total = Total (this tab) ± Remaining with Operator from Pay for Vendor.</p>
+                        <button onClick={saveApprovedPayout}
+                          className="mt-2 px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg">
+                          Save
+                        </button>
+                      </>
+                    )}
                   </div>
                 </>
               )}

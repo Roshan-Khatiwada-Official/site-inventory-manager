@@ -18,6 +18,7 @@ import type {
   UserAccount,
   WorkAssignment2,
   WorkerPayout,
+  ApprovedPayRates,
 } from '../types';
 
 const API_URL = (import.meta.env.VITE_API_URL as string | undefined) || 'http://localhost:4000';
@@ -139,12 +140,22 @@ export const deleteWorkAssignment2 = (assignmentId: string) => del<{}>(`/api/v2/
 
 export const getHoursReport = (personId?: string) =>
   request<{ rows: HoursReportRow[] }>(`/api/v2/hours-report${personId ? `?personId=${encodeURIComponent(personId)}` : ''}`);
-export const updateHoursReportRow = (id: string, changes: { hoursCollected?: number | null; hoursApproved?: number | null; approvedBy?: string }) =>
-  patch<{ row: HoursReportRow }>(`/api/v2/hours-report/${id}`, changes);
-export const importApprovedHours = (entries: { date: string; itemCode: string; hoursApproved: number }[], approvedBy: string) =>
-  post<{ updated: number; unmatched: { date: string; itemCode: string }[] }>('/api/v2/hours-report/import', { entries, approvedBy });
+export const updateHoursReportRow = (id: string, changes: {
+  hoursCollected?: number | null; hoursApproved?: number | null;
+  hoursUploaded?: number | null; hoursRaw?: number | null;
+  hoursEasy?: number | null; hoursMedium?: number | null; hoursHard?: number | null;
+  approvedBy?: string;
+}) => patch<{ row: HoursReportRow }>(`/api/v2/hours-report/${id}`, changes);
+export const importApprovedHours = (
+  entries: { date: string; itemCode: string; hoursUploaded?: number; hoursRaw?: number; hoursEasy?: number; hoursMedium?: number; hoursHard?: number }[],
+  approvedBy: string
+) => post<{ updated: number; unmatched: { date: string; itemCode: string }[] }>('/api/v2/hours-report/import', { entries, approvedBy });
 export const resyncHoursReport = () => post<{ before: number; after: number; created: number }>('/api/v2/hours-report/resync');
 
 export const getPayouts = () => request<{ payouts: WorkerPayout[] }>('/api/v2/payouts');
-export const savePayout = (personId: string, changes: { hourlyRate?: number; amountReleased?: number }) =>
+export const savePayout = (personId: string, changes: { hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number }) =>
   patch<{ payout: WorkerPayout }>(`/api/v2/payouts/${personId}`, changes);
+
+export const getApprovedRates = () => request<{ rates: ApprovedPayRates }>('/api/v2/approved-rates');
+export const saveApprovedRates = (changes: { easyRate?: number; mediumRate?: number; hardRate?: number }) =>
+  patch<{ rates: ApprovedPayRates }>('/api/v2/approved-rates', changes);

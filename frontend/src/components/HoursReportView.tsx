@@ -4,29 +4,48 @@ import { HoursReportRow } from '../types';
 
 interface HoursReportViewProps {
   rows: HoursReportRow[];
-  onUpdateRow: (id: string, changes: { hoursCollected?: number | null; hoursApproved?: number | null }) => void;
-  onImport: (entries: { date: string; itemCode: string; hoursApproved: number }[]) => void;
+  onUpdateRow: (id: string, changes: {
+    hoursCollected?: number | null; hoursApproved?: number | null;
+    hoursUploaded?: number | null; hoursRaw?: number | null;
+    hoursEasy?: number | null; hoursMedium?: number | null; hoursHard?: number | null;
+  }) => void;
+  onImport: (entries: {
+    date: string; itemCode: string;
+    hoursUploaded?: number; hoursRaw?: number; hoursEasy?: number; hoursMedium?: number; hoursHard?: number;
+  }[]) => void;
   onResync: () => void;
 }
 
-function parseCsv(text: string): { date: string; itemCode: string; hoursApproved: number }[] {
+function parseCsv(text: string) {
   const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   if (!lines.length) return [];
   const header = lines[0].toLowerCase().split(',').map(h => h.trim());
   const dateIdx = header.findIndex(h => h.includes('date'));
   const camIdx = header.findIndex(h => h.includes('camera') || h.includes('item') || h.includes('code'));
-  const hoursIdx = header.findIndex(h => h.includes('approved') || h.includes('hour'));
-  const startRow = (dateIdx >= 0 && camIdx >= 0 && hoursIdx >= 0) ? 1 : 0;
+  const uploadIdx = header.findIndex(h => h.includes('upload'));
+  const rawIdx = header.findIndex(h => h.includes('raw'));
+  const easyIdx = header.findIndex(h => h.includes('easy'));
+  const mediumIdx = header.findIndex(h => h.includes('medium'));
+  const hardIdx = header.findIndex(h => h.includes('hard'));
+  const hasHeader = dateIdx >= 0 && camIdx >= 0;
+  const startRow = hasHeader ? 1 : 0;
   const di = dateIdx >= 0 ? dateIdx : 0;
   const ci = camIdx >= 0 ? camIdx : 1;
-  const hi = hoursIdx >= 0 ? hoursIdx : 2;
-  const out: { date: string; itemCode: string; hoursApproved: number }[] = [];
+  const num = (cols: string[], idx: number) => (idx >= 0 && cols[idx] !== undefined && cols[idx] !== '' ? Number(cols[idx]) : undefined);
+  const out: { date: string; itemCode: string; hoursUploaded?: number; hoursRaw?: number; hoursEasy?: number; hoursMedium?: number; hoursHard?: number }[] = [];
   for (let i = startRow; i < lines.length; i++) {
     const cols = lines[i].split(',').map(c => c.trim());
     const date = cols[di];
     const itemCode = cols[ci];
-    const hours = Number(cols[hi]);
-    if (date && itemCode && !Number.isNaN(hours)) out.push({ date, itemCode, hoursApproved: hours });
+    if (!date || !itemCode) continue;
+    out.push({
+      date, itemCode,
+      hoursUploaded: num(cols, uploadIdx),
+      hoursRaw: num(cols, rawIdx),
+      hoursEasy: num(cols, easyIdx),
+      hoursMedium: num(cols, mediumIdx),
+      hoursHard: num(cols, hardIdx),
+    });
   }
   return out;
 }
@@ -72,7 +91,7 @@ export const HoursReportView: React.FC<HoursReportViewProps> = ({ rows, onUpdate
     <div className="space-y-4">
       <div>
         <h2 className="text-lg font-bold text-slate-900">Hours Report</h2>
-        <p className="text-xs text-slate-500">One row per camera checkout/checkin day, auto-generated from Inventory History. Fill in hours collected and hours approved, or bulk-import approved hours by file. Worker totals and graphs are on each worker's profile in Logins.</p>
+        <p className="text-xs text-slate-500">One row per camera checkout/checkin day, auto-generated from Inventory History. Fill in hours collected by hand, or bulk-import the QC breakdown by file. Worker totals and graphs are on each worker's profile in Logins.</p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -86,10 +105,10 @@ export const HoursReportView: React.FC<HoursReportViewProps> = ({ rows, onUpdate
         </button>
         <button onClick={() => fileRef.current?.click()}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-lg">
-          <Upload className="w-3.5 h-3.5" /> Import approved hours (CSV)
+          <Upload className="w-3.5 h-3.5" /> Import QC file (CSV)
         </button>
       </div>
-      <p className="text-[11px] text-slate-400">CSV columns: Date, Camera (item code), Hours Approved — matched onto existing rows by date + camera.</p>
+      <p className="text-[11px] text-slate-400">CSV columns: Date, Camera (item code), Hours Uploaded, Raw Footage Hours, Easy Hours, Medium Hours, Hard Hours — matched onto existing rows by date + camera. Not QC'd = Uploaded − Raw. Rejected = Raw − (Easy+Medium+Hard).</p>
 
       <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
         <table className="w-full text-sm">
@@ -99,23 +118,40 @@ export const HoursReportView: React.FC<HoursReportViewProps> = ({ rows, onUpdate
               <th className="text-left px-3 py-2">Camera</th>
               <th className="text-left px-3 py-2">Worker</th>
               <th className="text-left px-3 py-2">Hours Collected</th>
-              <th className="text-left px-3 py-2">Hours Approved</th>
+              <th className="text-left px-3 py-2">Uploaded</th>
+              <th className="text-left px-3 py-2">Raw</th>
+              <th className="text-left px-3 py-2">Easy</th>
+              <th className="text-left px-3 py-2">Medium</th>
+              <th className="text-left px-3 py-2">Hard</th>
+              <th className="text-left px-3 py-2">Not QC'd</th>
+              <th className="text-left px-3 py-2">Rejected</th>
               <th className="text-left px-3 py-2">Approved At</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {filtered.map(r => (
-              <tr key={r.id}>
-                <td className="px-3 py-1.5 text-xs">{r.date}</td>
-                <td className="px-3 py-1.5 text-xs font-mono">{r.itemCode}</td>
-                <td className="px-3 py-1.5 text-xs">{r.personName}</td>
-                <td className="px-3 py-1.5"><NumberCell value={r.hoursCollected} onSave={v => onUpdateRow(r.id, { hoursCollected: v })} /></td>
-                <td className="px-3 py-1.5"><NumberCell value={r.hoursApproved} onSave={v => onUpdateRow(r.id, { hoursApproved: v })} /></td>
-                <td className="px-3 py-1.5 text-[11px] text-slate-400">{r.approvedAt ? r.approvedAt.slice(0, 10) : '—'}</td>
-              </tr>
-            ))}
+            {filtered.map(r => {
+              const approved = (r.hoursEasy || 0) + (r.hoursMedium || 0) + (r.hoursHard || 0);
+              const notQcd = r.hoursUploaded !== undefined && r.hoursRaw !== undefined ? r.hoursUploaded - r.hoursRaw : undefined;
+              const rejected = r.hoursRaw !== undefined ? r.hoursRaw - approved : undefined;
+              return (
+                <tr key={r.id}>
+                  <td className="px-3 py-1.5 text-xs">{r.date}</td>
+                  <td className="px-3 py-1.5 text-xs font-mono">{r.itemCode}</td>
+                  <td className="px-3 py-1.5 text-xs">{r.personName}</td>
+                  <td className="px-3 py-1.5"><NumberCell value={r.hoursCollected} onSave={v => onUpdateRow(r.id, { hoursCollected: v })} /></td>
+                  <td className="px-3 py-1.5"><NumberCell value={r.hoursUploaded} onSave={v => onUpdateRow(r.id, { hoursUploaded: v })} /></td>
+                  <td className="px-3 py-1.5"><NumberCell value={r.hoursRaw} onSave={v => onUpdateRow(r.id, { hoursRaw: v })} /></td>
+                  <td className="px-3 py-1.5"><NumberCell value={r.hoursEasy} onSave={v => onUpdateRow(r.id, { hoursEasy: v })} /></td>
+                  <td className="px-3 py-1.5"><NumberCell value={r.hoursMedium} onSave={v => onUpdateRow(r.id, { hoursMedium: v })} /></td>
+                  <td className="px-3 py-1.5"><NumberCell value={r.hoursHard} onSave={v => onUpdateRow(r.id, { hoursHard: v })} /></td>
+                  <td className="px-3 py-1.5 text-xs text-amber-600">{notQcd !== undefined && notQcd > 0 ? notQcd.toFixed(2) : '—'}</td>
+                  <td className="px-3 py-1.5 text-xs text-red-600">{rejected !== undefined && rejected > 0 ? rejected.toFixed(2) : '—'}</td>
+                  <td className="px-3 py-1.5 text-[11px] text-slate-400">{r.approvedAt ? r.approvedAt.slice(0, 10) : '—'}</td>
+                </tr>
+              );
+            })}
             {!filtered.length && (
-              <tr><td colSpan={6} className="px-3 py-10 text-center text-slate-400 text-xs">No rows in this date range.</td></tr>
+              <tr><td colSpan={12} className="px-3 py-10 text-center text-slate-400 text-xs">No rows in this date range.</td></tr>
             )}
           </tbody>
         </table>

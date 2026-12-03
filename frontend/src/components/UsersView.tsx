@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, X, ShieldCheck, Package, PlusCircle, MinusCircle } from 'lucide-react';
-import { UserAccount, UserRole, InventoryItem, HoursReportRow, WorkAssignment2, WorkerPayout, CAN_COLLECT } from '../types';
+import { UserAccount, UserRole, InventoryItem, HoursReportRow, WorkAssignment2, WorkerPayout, ApprovedPayRates, CAN_COLLECT } from '../types';
 import { todayStr, byNewest } from '../utils/storage';
 import { availableQuantity, issueQuantity } from '../utils/inventory';
 import { UserProfileModal } from './UserProfileModal';
@@ -17,15 +17,17 @@ interface UsersViewProps {
   hoursReportRows: HoursReportRow[];
   workAssignments: WorkAssignment2[];
   payouts: WorkerPayout[];
+  approvedRates: ApprovedPayRates;
   onSave: (u: UserAccount) => void;
   onDelete: (id: string) => void;
   onSetKit: (collectorId: string, picks: KitPick[]) => void;
-  onSavePayout: (personId: string, changes: { hourlyRate?: number; amountReleased?: number }) => void;
+  onSavePayout: (personId: string, changes: { hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number }) => void;
+  onSaveApprovedRates: (changes: { easyRate?: number; mediumRate?: number; hardRate?: number }) => void;
 }
 
 const ROLES: UserRole[] = ['Admin', 'Site Finder', 'Data Collector', 'Field Worker'];
 
-export const UsersView: React.FC<UsersViewProps> = ({ users, currentUser, inventory, hoursReportRows, workAssignments, payouts, onSave, onDelete, onSetKit, onSavePayout }) => {
+export const UsersView: React.FC<UsersViewProps> = ({ users, currentUser, inventory, hoursReportRows, workAssignments, payouts, approvedRates, onSave, onDelete, onSetKit, onSavePayout, onSaveApprovedRates }) => {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<UserAccount | null>(null);
   const [profileUser, setProfileUser] = useState<UserAccount | null>(null);
@@ -110,12 +112,14 @@ export const UsersView: React.FC<UsersViewProps> = ({ users, currentUser, invent
           hoursReportRows={hoursReportRows}
           workAssignments={workAssignments}
           payouts={payouts}
+          approvedRates={approvedRates}
           startInEditMode={profileEditMode}
           onClose={() => setProfileUser(null)}
           onSave={(u) => { onSave(u); setProfileUser(u); }}
           onSetKit={onSetKit}
           onOpenKit={() => setProfileKitOpen(true)}
           onSavePayout={onSavePayout}
+          onSaveApprovedRates={onSaveApprovedRates}
         />
       )}
 

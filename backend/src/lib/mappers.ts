@@ -39,6 +39,7 @@ import type {
   WorkTask2,
   HoursReportRow,
   WorkerPayout,
+  ApprovedPayRates,
 } from '../types.js';
 
 export function toUser(u: DbUser): UserAccount {
@@ -216,6 +217,11 @@ export function toHoursReportRow(r: DbHoursReportRow): HoursReportRow {
     personName: r.personName,
     hoursCollected: r.hoursCollected ?? undefined,
     hoursApproved: r.hoursApproved ?? undefined,
+    hoursUploaded: r.hoursUploaded ?? undefined,
+    hoursRaw: r.hoursRaw ?? undefined,
+    hoursEasy: r.hoursEasy ?? undefined,
+    hoursMedium: r.hoursMedium ?? undefined,
+    hoursHard: r.hoursHard ?? undefined,
     approvedAt: r.approvedAt ?? undefined,
     approvedBy: r.approvedBy ?? undefined,
     createdAt: r.createdAt,
@@ -224,7 +230,18 @@ export function toHoursReportRow(r: DbHoursReportRow): HoursReportRow {
 }
 
 export function toWorkerPayout(p: DbWorkerPayout): WorkerPayout {
-  return { id: p.id, personId: p.personId, hourlyRate: p.hourlyRate, amountReleased: p.amountReleased, updatedAt: p.updatedAt };
+  return {
+    id: p.id,
+    personId: p.personId,
+    hourlyRate: p.hourlyRate,
+    amountReleased: p.amountReleased,
+    amountReleasedApproved: p.amountReleasedApproved,
+    updatedAt: p.updatedAt,
+  };
+}
+
+export function toApprovedPayRates(r: { easyRate: number; mediumRate: number; hardRate: number; updatedAt: string }): ApprovedPayRates {
+  return { easyRate: r.easyRate, mediumRate: r.mediumRate, hardRate: r.hardRate, updatedAt: r.updatedAt };
 }
 
 export function toSiteRequest(r: DbSiteRequest): SiteRequest {

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma.js';
-import { toHoursReportRow, toWorkAssignment2, toWorkerPayout } from '../lib/mappers.js';
+import { toHoursReportRow, toWorkAssignment2, toWorkerPayout, toApprovedPayRates } from '../lib/mappers.js';
 import { nowIso, todayStr, uid } from '../lib/ids.js';
 import { syncHoursReportRows } from '../lib/hoursSync.js';
 
@@ -153,20 +153,26 @@ workV2Router.get('/hours-report', async (req, res) => {
 
 workV2Router.patch('/hours-report/:id', async (req, res) => {
   try {
-    const { hoursCollected, hoursApproved, approvedBy } = req.body as {
-      hoursCollected?: number | null; hoursApproved?: number | null; approvedBy?: string;
+    const { hoursCollected, hoursApproved, hoursUploaded, hoursRaw, hoursEasy, hoursMedium, hoursHard, approvedBy } = req.body as {
+      hoursCollected?: number | null; hoursApproved?: number | null;
+      hoursUploaded?: number | null; hoursRaw?: number | null;
+      hoursEasy?: number | null; hoursMedium?: number | null; hoursHard?: number | null;
+      approvedBy?: string;
     };
     const existing = await prisma.hoursReportRow.findUnique({ where: { id: req.params.id } });
     if (!existing) return res.status(404).json({ ok: false, error: 'Row not found.' });
+    const touchesApproval = [hoursApproved, hoursUploaded, hoursRaw, hoursEasy, hoursMedium, hoursHard].some(v => v !== undefined);
     const row = await prisma.hoursReportRow.update({
       where: { id: req.params.id },
       data: {
         ...(hoursCollected !== undefined ? { hoursCollected } : {}),
-        ...(hoursApproved !== undefined ? {
-          hoursApproved,
-          approvedAt: nowIso(),
-          approvedBy: approvedBy || 'Admin',
-        } : {}),
+        ...(hoursApproved !== undefined ? { hoursApproved } : {}),
+        ...(hoursUploaded !== undefined ? { hoursUploaded } : {}),
+        ...(hoursRaw !== undefined ? { hoursRaw } : {}),
+        ...(hoursEasy !== undefined ? { hoursEasy } : {}),
+        ...(hoursMedium !== undefined ? { hoursMedium } : {}),
+        ...(hoursHard !== undefined ? { hoursHard } : {}),
+        ...(touchesApproval ? { approvedAt: nowIso(), approvedBy: approvedBy || 'Admin' } : {}),
         updatedAt: nowIso(),
       },
     });
@@ -177,13 +183,18 @@ workV2Router.patch('/hours-report/:id', async (req, res) => {
   }
 });
 
-// Bulk "approved hours" upload: an array of { date, itemCode, hoursApproved },
-// e.g. parsed client-side from a CSV/XLSX file. Matches onto existing rows
-// by (date, itemCode) — rows with no matching report row are skipped and
-// reported back rather than silently dropped.
+// Bulk QC upload: an array of { date, itemCode, hoursUploaded, hoursRaw,
+// hoursEasy, hoursMedium, hoursHard }, parsed client-side from a CSV/XLSX
+// file. Matches onto existing rows by (date, itemCode) — hoursApproved is
+// derived as the sum of easy+medium+hard. Rows with no matching report row
+// are skipped and reported back rather than silently dropped.
 workV2Router.post('/hours-report/import', async (req, res) => {
   try {
-    const entries = req.body?.entries as { date: string; itemCode: string; hoursApproved: number }[];
+    const entries = req.body?.entries as {
+      date: string; itemCode: string;
+      hoursUploaded?: number; hoursRaw?: number;
+      hoursEasy?: number; hoursMedium?: number; hoursHard?: number;
+    }[];
     const approvedBy = (req.body?.approvedBy as string) || 'Admin';
     if (!Array.isArray(entries) || !entries.length) {
       return res.status(400).json({ ok: false, error: 'No rows to import.' });
@@ -206,10 +217,23 @@ workV2Router.post('/hours-report/import', async (req, res) => {
           unmatched.push({ date: e.date, itemCode: e.itemCode });
           continue;
         }
+        const easy = e.hoursEasy ?? 0;
+        const medium = e.hoursMedium ?? 0;
+        const hard = e.hoursHard ?? 0;
         for (const m of matches) {
           await tx.hoursReportRow.update({
             where: { id: m.id },
-            data: { hoursApproved: e.hoursApproved, approvedAt: now, approvedBy, updatedAt: now },
+            data: {
+              hoursUploaded: e.hoursUploaded ?? m.hoursUploaded,
+              hoursRaw: e.hoursRaw ?? m.hoursRaw,
+              hoursEasy: easy,
+              hoursMedium: medium,
+              hoursHard: hard,
+              hoursApproved: easy + medium + hard,
+              approvedAt: now,
+              approvedBy,
+              updatedAt: now,
+            },
           });
           updated++;
         }
@@ -236,21 +260,63 @@ workV2Router.get('/payouts', async (_req, res) => {
 
 workV2Router.patch('/payouts/:personId', async (req, res) => {
   try {
-    const { hourlyRate, amountReleased } = req.body as { hourlyRate?: number; amountReleased?: number };
+    const { hourlyRate, amountReleased, amountReleasedApproved } = req.body as {
+      hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number;
+    };
     const now = nowIso();
     const common = {
       ...(hourlyRate !== undefined ? { hourlyRate } : {}),
       ...(amountReleased !== undefined ? { amountReleased } : {}),
+      ...(amountReleasedApproved !== undefined ? { amountReleasedApproved } : {}),
       updatedAt: now,
     };
     const row = await prisma.workerPayout.upsert({
       where: { personId: req.params.personId },
-      create: { personId: req.params.personId, hourlyRate: hourlyRate || 0, amountReleased: amountReleased || 0, updatedAt: now },
+      create: {
+        personId: req.params.personId,
+        hourlyRate: hourlyRate || 0,
+        amountReleased: amountReleased || 0,
+        amountReleasedApproved: amountReleasedApproved || 0,
+        updatedAt: now,
+      },
       update: common,
     });
     res.json({ ok: true, payout: toWorkerPayout(row) });
   } catch (err) {
     console.error('PATCH /api/v2/payouts/:personId failed:', err);
     res.status(500).json({ ok: false, error: 'Could not save the payout. Nothing was changed.' });
+  }
+});
+
+// ---- global Easy/Medium/Hard pay rates (shared across all workers) ----
+
+workV2Router.get('/approved-rates', async (_req, res) => {
+  try {
+    const row = await prisma.approvedPayRates.findUnique({ where: { id: 'global' } });
+    res.json({ ok: true, rates: row ? toApprovedPayRates(row) : { easyRate: 0, mediumRate: 0, hardRate: 0, updatedAt: '' } });
+  } catch (err) {
+    console.error('GET /api/v2/approved-rates failed:', err);
+    res.status(500).json({ ok: false, error: 'Could not load the approved pay rates.' });
+  }
+});
+
+workV2Router.patch('/approved-rates', async (req, res) => {
+  try {
+    const { easyRate, mediumRate, hardRate } = req.body as { easyRate?: number; mediumRate?: number; hardRate?: number };
+    const now = nowIso();
+    const row = await prisma.approvedPayRates.upsert({
+      where: { id: 'global' },
+      create: { id: 'global', easyRate: easyRate || 0, mediumRate: mediumRate || 0, hardRate: hardRate || 0, updatedAt: now },
+      update: {
+        ...(easyRate !== undefined ? { easyRate } : {}),
+        ...(mediumRate !== undefined ? { mediumRate } : {}),
+        ...(hardRate !== undefined ? { hardRate } : {}),
+        updatedAt: now,
+      },
+    });
+    res.json({ ok: true, rates: toApprovedPayRates(row) });
+  } catch (err) {
+    console.error('PATCH /api/v2/approved-rates failed:', err);
+    res.status(500).json({ ok: false, error: 'Could not save the approved pay rates. Nothing was changed.' });
   }
 });
