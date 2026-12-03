@@ -361,16 +361,17 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       </>
                     ) : (
                       <>
-                        <div className="flex items-center gap-2 flex-wrap mb-2">
-                          <label className="text-[11px] text-slate-500">Easy rate <input type="number" step="0.01" value={easyRateDraft} onChange={e => setEasyRateDraft(e.target.value)} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
-                          <label className="text-[11px] text-slate-500">Medium rate <input type="number" step="0.01" value={mediumRateDraft} onChange={e => setMediumRateDraft(e.target.value)} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
-                          <label className="text-[11px] text-slate-500">Hard rate <input type="number" step="0.01" value={hardRateDraft} onChange={e => setHardRateDraft(e.target.value)} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
-                          <span className="text-[10px] text-slate-400">(shared across all workers)</span>
+                        <div className="flex items-center justify-between flex-wrap gap-2 mb-2">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <label className="text-[11px] text-slate-500">Easy rate <input type="number" step="0.01" value={easyRateDraft} onChange={e => setEasyRateDraft(e.target.value)} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
+                            <label className="text-[11px] text-slate-500">Medium rate <input type="number" step="0.01" value={mediumRateDraft} onChange={e => setMediumRateDraft(e.target.value)} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
+                            <label className="text-[11px] text-slate-500">Hard rate <input type="number" step="0.01" value={hardRateDraft} onChange={e => setHardRateDraft(e.target.value)} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
+                          </div>
+                          <label className="flex items-center gap-1.5 text-[11px] text-slate-600">
+                            <input type="checkbox" checked={subtractRejected} onChange={e => setSubtractRejected(e.target.checked)} />
+                            Subtract rejected hours?
+                          </label>
                         </div>
-                        <label className="flex items-center gap-1.5 mb-2 text-[11px] text-slate-600">
-                          <input type="checkbox" checked={subtractRejected} onChange={e => setSubtractRejected(e.target.checked)} />
-                          Subtract rejected hours? <span className="text-slate-400">(Rejected Hours × Pay-for-Vendor rate/hour, deducted from Total)</span>
-                        </label>
                         <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
                           <table className="w-full text-xs">
                             <thead className="bg-slate-50 text-slate-500 text-left">
