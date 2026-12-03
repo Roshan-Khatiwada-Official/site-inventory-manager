@@ -86,7 +86,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const kitCount = inventory.filter(i => i.holders.some(h => h.collectorId === user.id)).length;
   const myRows = hoursReportRows.filter(r => r.personId === user.id).sort((a, b) => a.date.localeCompare(b.date));
   const myTasks = workAssignments.filter(a => a.collectorId === user.id);
-  const totals = myRows.reduce((acc, r) => ({ collected: acc.collected + (r.hoursCollected || 0), approved: acc.approved + (r.hoursApproved || 0) }), { collected: 0, approved: 0 });
+  const totals = myRows.reduce((acc, r) => {
+    const approved = r.hoursApproved || 0;
+    const rejected = r.hoursRaw !== undefined ? Math.max(0, r.hoursRaw - approved) : 0;
+    return { collected: acc.collected + (r.hoursCollected || 0), approved: acc.approved + approved, rejected: acc.rejected + rejected };
+  }, { collected: 0, approved: 0, rejected: 0 });
   const chartData = (() => {
     const byDate = new Map<string, { a: number; b: number }>();
     myRows.forEach(r => {
@@ -232,7 +236,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
               {canCollect && (
                 <>
-                  <div className="grid sm:grid-cols-2 gap-3">
+                  <div className="grid sm:grid-cols-3 gap-3">
                     <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
                       <div className="text-[11px] text-slate-500 flex items-center gap-1"><Clock3 className="w-3 h-3" /> Hours Collected</div>
                       <div className="text-2xl font-bold text-blue-600">{totals.collected.toFixed(1)}h</div>
@@ -240,6 +244,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
                       <div className="text-[11px] text-slate-500 flex items-center gap-1"><Clock3 className="w-3 h-3" /> Hours Approved</div>
                       <div className="text-2xl font-bold text-emerald-600">{totals.approved.toFixed(1)}h</div>
+                    </div>
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                      <div className="text-[11px] text-slate-500 flex items-center gap-1"><Clock3 className="w-3 h-3" /> Rejected Hours</div>
+                      <div className="text-2xl font-bold text-red-600">{totals.rejected.toFixed(1)}h</div>
                     </div>
                   </div>
 
