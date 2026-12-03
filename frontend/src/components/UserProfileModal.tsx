@@ -45,6 +45,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const [rateDraft, setRateDraft] = useState(String(payout?.hourlyRate ?? 0));
   const [releasedDraft, setReleasedDraft] = useState(String(payout?.amountReleased ?? 0));
   const [releasedApprovedDraft, setReleasedApprovedDraft] = useState(String(payout?.amountReleasedApproved ?? 0));
+  const [subtractRejected, setSubtractRejected] = useState(false);
   const [easyRateDraft, setEasyRateDraft] = useState(String(approvedRates.easyRate ?? 0));
   const [mediumRateDraft, setMediumRateDraft] = useState(String(approvedRates.mediumRate ?? 0));
   const [hardRateDraft, setHardRateDraft] = useState(String(approvedRates.hardRate ?? 0));
@@ -88,9 +89,18 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const myTasks = workAssignments.filter(a => a.collectorId === user.id);
   const totals = myRows.reduce((acc, r) => {
     const approved = r.hoursApproved || 0;
+    const qcd = r.hoursRaw || 0;
     const rejected = r.hoursRaw !== undefined ? Math.max(0, r.hoursRaw - approved) : 0;
-    return { collected: acc.collected + (r.hoursCollected || 0), approved: acc.approved + approved, rejected: acc.rejected + rejected };
-  }, { collected: 0, approved: 0, rejected: 0 });
+    const notQcd = (r.hoursCollected !== undefined && r.hoursRaw !== undefined) ? Math.max(0, r.hoursCollected - r.hoursRaw) : 0;
+    return {
+      collected: acc.collected + (r.hoursCollected || 0),
+      approved: acc.approved + approved,
+      rejected: acc.rejected + rejected,
+      qcd: acc.qcd + qcd,
+      notQcd: acc.notQcd + notQcd,
+    };
+  }, { collected: 0, approved: 0, rejected: 0, qcd: 0, notQcd: 0 });
+  const acceptanceRate = totals.qcd > 0 ? (totals.approved / totals.qcd) * 100 : 0;
   const chartData = (() => {
     const byDate = new Map<string, { a: number; b: number }>();
     myRows.forEach(r => {
@@ -116,13 +126,18 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const easySum = payoutRows.reduce((s, r) => s + (r.hoursEasy || 0), 0);
   const mediumSum = payoutRows.reduce((s, r) => s + (r.hoursMedium || 0), 0);
   const hardSum = payoutRows.reduce((s, r) => s + (r.hoursHard || 0), 0);
+  const rejectedHoursInRange = payoutRows.reduce((s, r) => {
+    const approved = r.hoursApproved || 0;
+    return s + (r.hoursRaw !== undefined ? Math.max(0, r.hoursRaw - approved) : 0);
+  }, 0);
   const easyRate = Number(easyRateDraft) || 0;
   const mediumRate = Number(mediumRateDraft) || 0;
   const hardRate = Number(hardRateDraft) || 0;
   const approvedHoursInRange = easySum + mediumSum + hardSum;
   const amountOfHours = easySum * easyRate + mediumSum * mediumRate + hardSum * hardRate;
   const amountReleasedApproved = Number(releasedApprovedDraft) || 0;
-  const approvedTotal = amountOfHours - amountReleasedApproved;
+  const rejectedDeduction = subtractRejected ? rejectedHoursInRange * rate : 0;
+  const approvedTotal = amountOfHours - amountReleasedApproved - rejectedDeduction;
   const grandTotal = approvedTotal + remaining;
   const saveApprovedPayout = () => {
     onSavePayout(user.id, { amountReleasedApproved });
@@ -243,12 +258,24 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                       <div className="text-2xl font-bold text-blue-600">{totals.collected.toFixed(1)}h</div>
                     </div>
                     <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                      <div className="text-[11px] text-slate-500 flex items-center gap-1"><Clock3 className="w-3 h-3" /> QC'd Hours</div>
+                      <div className="text-2xl font-bold text-indigo-600">{totals.qcd.toFixed(1)}h</div>
+                    </div>
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                      <div className="text-[11px] text-slate-500 flex items-center gap-1"><Clock3 className="w-3 h-3" /> Not QC'd Hours</div>
+                      <div className="text-2xl font-bold text-amber-600">{totals.notQcd.toFixed(1)}h</div>
+                    </div>
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
                       <div className="text-[11px] text-slate-500 flex items-center gap-1"><Clock3 className="w-3 h-3" /> Hours Approved</div>
                       <div className="text-2xl font-bold text-emerald-600">{totals.approved.toFixed(1)}h</div>
                     </div>
                     <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
                       <div className="text-[11px] text-slate-500 flex items-center gap-1"><Clock3 className="w-3 h-3" /> Rejected Hours</div>
                       <div className="text-2xl font-bold text-red-600">{totals.rejected.toFixed(1)}h</div>
+                    </div>
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                      <div className="text-[11px] text-slate-500 flex items-center gap-1"><Clock3 className="w-3 h-3" /> Acceptance Rate</div>
+                      <div className="text-2xl font-bold text-slate-800">{acceptanceRate.toFixed(1)}%</div>
                     </div>
                   </div>
 
@@ -340,6 +367,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                 <th className="px-3 py-2 font-semibold">SN</th>
                                 <th className="px-3 py-2 font-semibold">Amount (of Hours)</th>
                                 <th className="px-3 py-2 font-semibold">Amount to be Released</th>
+                                <th className="px-3 py-2 font-semibold">Rejected Hours</th>
+                                <th className="px-3 py-2 font-semibold">Subtract?</th>
                                 <th className="px-3 py-2 font-semibold">Amount Released (Salary)</th>
                                 <th className="px-3 py-2 font-semibold">Total</th>
                                 <th className="px-3 py-2 font-semibold">Grand Total</th>
@@ -350,6 +379,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                 <td className="px-3 py-2">1</td>
                                 <td className="px-3 py-2 font-semibold text-slate-800">{approvedHoursInRange.toFixed(1)}</td>
                                 <td className="px-3 py-2 font-semibold text-blue-600">{amountOfHours.toFixed(2)}</td>
+                                <td className="px-3 py-2 font-semibold text-red-600">{rejectedHoursInRange.toFixed(1)} <span className="text-slate-400 font-normal">({rejectedDeduction.toFixed(2)})</span></td>
+                                <td className="px-3 py-2 text-center">
+                                  <input type="checkbox" checked={subtractRejected} onChange={e => setSubtractRejected(e.target.checked)} title="Subtract rejected hours × Pay-for-Vendor rate from Total" />
+                                </td>
                                 <td className="px-3 py-2">
                                   <input type="number" step="0.01" value={releasedApprovedDraft} onChange={e => setReleasedApprovedDraft(e.target.value)}
                                     className="w-24 px-2 py-1 border border-slate-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
