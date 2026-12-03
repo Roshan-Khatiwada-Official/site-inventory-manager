@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { RefreshCw, Upload } from 'lucide-react';
+import { RefreshCw, Upload, Download } from 'lucide-react';
 import { HoursReportRow } from '../types';
 
 interface HoursReportViewProps {
@@ -87,6 +87,21 @@ export const HoursReportView: React.FC<HoursReportViewProps> = ({ rows, onUpdate
     onImport(entries);
   };
 
+  const downloadSample = () => {
+    const sample = [
+      'Date,Camera,Hours Uploaded,Raw Footage Hours,Easy Hours,Medium Hours,Hard Hours',
+      '2026-12-02,NP_030,6,5,2,2,1',
+      '2026-12-02,NP_031,4,4,1,2,1',
+    ].join('\n');
+    const blob = new Blob([sample], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'hours_report_sample.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-4">
       <div>
@@ -107,8 +122,47 @@ export const HoursReportView: React.FC<HoursReportViewProps> = ({ rows, onUpdate
           className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-lg">
           <Upload className="w-3.5 h-3.5" /> Import QC file (CSV)
         </button>
+        <button onClick={downloadSample}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-lg">
+          <Download className="w-3.5 h-3.5" /> Download sample CSV
+        </button>
       </div>
-      <p className="text-[11px] text-slate-400">CSV columns: Date, Camera (item code), Hours Uploaded, Raw Footage Hours, Easy Hours, Medium Hours, Hard Hours — matched onto existing rows by date + camera. Not QC'd = Uploaded − Raw. Rejected = Raw − (Easy+Medium+Hard).</p>
+
+      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+        <p className="text-[11px] font-semibold text-slate-600 mb-1.5">CSV format — one row per date + camera, matched onto existing report rows:</p>
+        <div className="overflow-x-auto">
+          <table className="text-[11px] border-collapse">
+            <thead>
+              <tr className="text-slate-500">
+                {['Date', 'Camera', 'Hours Uploaded', 'Raw Footage Hours', 'Easy Hours', 'Medium Hours', 'Hard Hours'].map(h => (
+                  <th key={h} className="px-2 py-1 border border-slate-200 bg-white font-semibold text-left">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="text-slate-700">
+              <tr>
+                <td className="px-2 py-1 border border-slate-200">2026-12-02</td>
+                <td className="px-2 py-1 border border-slate-200 font-mono">NP_030</td>
+                <td className="px-2 py-1 border border-slate-200">6</td>
+                <td className="px-2 py-1 border border-slate-200">5</td>
+                <td className="px-2 py-1 border border-slate-200">2</td>
+                <td className="px-2 py-1 border border-slate-200">2</td>
+                <td className="px-2 py-1 border border-slate-200">1</td>
+              </tr>
+              <tr>
+                <td className="px-2 py-1 border border-slate-200">2026-12-02</td>
+                <td className="px-2 py-1 border border-slate-200 font-mono">NP_031</td>
+                <td className="px-2 py-1 border border-slate-200">4</td>
+                <td className="px-2 py-1 border border-slate-200">4</td>
+                <td className="px-2 py-1 border border-slate-200">1</td>
+                <td className="px-2 py-1 border border-slate-200">2</td>
+                <td className="px-2 py-1 border border-slate-200">1</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="text-[11px] text-slate-400 mt-1.5">Not QC'd = Uploaded − Raw (not yet checked). Rejected = Raw − (Easy+Medium+Hard) (checked but invalid).</p>
+      </div>
 
       <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
         <table className="w-full text-sm">
