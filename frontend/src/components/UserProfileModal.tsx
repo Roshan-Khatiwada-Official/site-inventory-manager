@@ -59,7 +59,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     setEasyRateDraft(String(approvedRates.easyRate ?? 0));
     setMediumRateDraft(String(approvedRates.mediumRate ?? 0));
     setHardRateDraft(String(approvedRates.hardRate ?? 0));
-  }, [approvedRates]);
+    // Deliberately keyed on updatedAt, not the approvedRates object itself —
+    // background polling returns a brand-new object every few seconds even
+    // when nothing changed, which was wiping out whatever the admin was
+    // mid-typing into these rate boxes before they'd saved.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [approvedRates.updatedAt]);
 
   useEffect(() => {
     setName(user.name); setLoginId(user.loginId);
@@ -102,14 +107,16 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   }, { collected: 0, approved: 0, rejected: 0, qcd: 0, notQcd: 0 });
   const acceptanceRate = totals.qcd > 0 ? (totals.approved / totals.qcd) * 100 : 0;
   const chartData = (() => {
-    const byDate = new Map<string, { a: number; b: number }>();
+    const byDate = new Map<string, { a: number; b: number; c: number }>();
     myRows.forEach(r => {
-      const cur = byDate.get(r.date) || { a: 0, b: 0 };
+      const cur = byDate.get(r.date) || { a: 0, b: 0, c: 0 };
+      const approved = r.hoursApproved || 0;
       cur.a += r.hoursCollected || 0;
-      cur.b += r.hoursApproved || 0;
+      cur.b += approved;
+      cur.c += r.hoursRaw !== undefined ? Math.max(0, r.hoursRaw - approved) : 0;
       byDate.set(r.date, cur);
     });
-    return [...byDate.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-30).map(([label, v]) => ({ label, a: v.a, b: v.b }));
+    return [...byDate.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-30).map(([label, v]) => ({ label, a: v.a, b: v.b, c: v.c }));
   })();
 
   const field = 'w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none';
@@ -281,7 +288,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
                   <div>
                     <h4 className="text-xs font-bold text-slate-700 mb-2">Daily hours (last 30 days with data)</h4>
-                    {chartData.length ? <MiniBarChart data={chartData} labelA="Collected" labelB="Approved" /> : <p className="text-xs text-slate-400">No hours recorded yet.</p>}
+                    {chartData.length ? <MiniBarChart data={chartData} labelA="Collected" labelB="Approved" labelC="Rejected" /> : <p className="text-xs text-slate-400">No hours recorded yet.</p>}
                   </div>
 
                   <div>
@@ -360,6 +367,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                           <label className="text-[11px] text-slate-500">Hard rate <input type="number" step="0.01" value={hardRateDraft} onChange={e => setHardRateDraft(e.target.value)} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
                           <span className="text-[10px] text-slate-400">(shared across all workers)</span>
                         </div>
+                        <label className="flex items-center gap-1.5 mb-2 text-[11px] text-slate-600">
+                          <input type="checkbox" checked={subtractRejected} onChange={e => setSubtractRejected(e.target.checked)} />
+                          Subtract rejected hours? <span className="text-slate-400">(Rejected Hours × Pay-for-Vendor rate/hour, deducted from Total)</span>
+                        </label>
                         <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
                           <table className="w-full text-xs">
                             <thead className="bg-slate-50 text-slate-500 text-left">
@@ -368,7 +379,6 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                 <th className="px-3 py-2 font-semibold">Amount (of Hours)</th>
                                 <th className="px-3 py-2 font-semibold">Amount to be Released</th>
                                 <th className="px-3 py-2 font-semibold">Rejected Hours</th>
-                                <th className="px-3 py-2 font-semibold">Subtract?</th>
                                 <th className="px-3 py-2 font-semibold">Amount Released (Salary)</th>
                                 <th className="px-3 py-2 font-semibold">Total</th>
                                 <th className="px-3 py-2 font-semibold">Grand Total</th>
@@ -379,10 +389,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                 <td className="px-3 py-2">1</td>
                                 <td className="px-3 py-2 font-semibold text-slate-800">{approvedHoursInRange.toFixed(1)}</td>
                                 <td className="px-3 py-2 font-semibold text-blue-600">{amountOfHours.toFixed(2)}</td>
-                                <td className="px-3 py-2 font-semibold text-red-600">{rejectedHoursInRange.toFixed(1)} <span className="text-slate-400 font-normal">({rejectedDeduction.toFixed(2)})</span></td>
-                                <td className="px-3 py-2 text-center">
-                                  <input type="checkbox" checked={subtractRejected} onChange={e => setSubtractRejected(e.target.checked)} title="Subtract rejected hours × Pay-for-Vendor rate from Total" />
-                                </td>
+                                <td className="px-3 py-2 font-semibold text-red-600">{rejectedHoursInRange.toFixed(1)}{subtractRejected ? <span className="text-slate-400 font-normal"> (−{rejectedDeduction.toFixed(2)})</span> : null}</td>
                                 <td className="px-3 py-2">
                                   <input type="number" step="0.01" value={releasedApprovedDraft} onChange={e => setReleasedApprovedDraft(e.target.value)}
                                     className="w-24 px-2 py-1 border border-slate-300 rounded-md text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
