@@ -142,12 +142,12 @@ export const getHoursReport = (personId?: string) =>
   request<{ rows: HoursReportRow[] }>(`/api/v2/hours-report${personId ? `?personId=${encodeURIComponent(personId)}` : ''}`);
 export const updateHoursReportRow = (id: string, changes: {
   hoursCollected?: number | null; hoursApproved?: number | null;
-  hoursUploaded?: number | null; hoursRaw?: number | null;
+  hoursRaw?: number | null;
   hoursEasy?: number | null; hoursMedium?: number | null; hoursHard?: number | null;
   approvedBy?: string;
 }) => patch<{ row: HoursReportRow }>(`/api/v2/hours-report/${id}`, changes);
 export const importApprovedHours = (
-  entries: { date: string; itemCode: string; hoursUploaded?: number; hoursRaw?: number; hoursEasy?: number; hoursMedium?: number; hoursHard?: number }[],
+  entries: { date: string; itemCode: string; hoursRaw?: number; hoursEasy?: number; hoursMedium?: number; hoursHard?: number }[],
   approvedBy: string
 ) => post<{ updated: number; unmatched: { date: string; itemCode: string }[] }>('/api/v2/hours-report/import', { entries, approvedBy });
 export const resyncHoursReport = () => post<{ before: number; after: number; created: number }>('/api/v2/hours-report/resync');

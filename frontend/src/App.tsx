@@ -393,13 +393,13 @@ export default function App() {
   ));
   const updateHoursReportRow = (id: string, changes: {
     hoursCollected?: number | null; hoursApproved?: number | null;
-    hoursUploaded?: number | null; hoursRaw?: number | null;
+    hoursRaw?: number | null;
     hoursEasy?: number | null; hoursMedium?: number | null; hoursHard?: number | null;
   }) => withBusy(() => runAction(
     () => api.updateHoursReportRow(id, { ...changes, approvedBy: currentUser?.name || 'Admin' }),
     ({ row }) => setHoursReportRows(prev => prev.map(r => (r.id === row.id ? row : r))),
   ));
-  const importApprovedHours = (entries: { date: string; itemCode: string; hoursUploaded?: number; hoursRaw?: number; hoursEasy?: number; hoursMedium?: number; hoursHard?: number }[]) => withBusy(() => runAction(
+  const importApprovedHours = (entries: { date: string; itemCode: string; hoursRaw?: number; hoursEasy?: number; hoursMedium?: number; hoursHard?: number }[]) => withBusy(() => runAction(
     () => api.importApprovedHours(entries, currentUser?.name || 'Admin'),
     async () => { const { rows } = await api.getHoursReport(); setHoursReportRows(rows); },
     (r) => `Updated ${r.updated} row${r.updated === 1 ? '' : 's'}.${r.unmatched.length ? ` ${r.unmatched.length} row(s) had no matching date+camera.` : ''}`

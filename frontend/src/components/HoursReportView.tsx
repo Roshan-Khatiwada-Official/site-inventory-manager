@@ -6,12 +6,12 @@ interface HoursReportViewProps {
   rows: HoursReportRow[];
   onUpdateRow: (id: string, changes: {
     hoursCollected?: number | null; hoursApproved?: number | null;
-    hoursUploaded?: number | null; hoursRaw?: number | null;
+    hoursRaw?: number | null;
     hoursEasy?: number | null; hoursMedium?: number | null; hoursHard?: number | null;
   }) => void;
   onImport: (entries: {
     date: string; itemCode: string;
-    hoursUploaded?: number; hoursRaw?: number; hoursEasy?: number; hoursMedium?: number; hoursHard?: number;
+    hoursRaw?: number; hoursEasy?: number; hoursMedium?: number; hoursHard?: number;
   }[]) => void;
   onResync: () => void;
 }
@@ -22,8 +22,7 @@ function parseCsv(text: string) {
   const header = lines[0].toLowerCase().split(',').map(h => h.trim());
   const dateIdx = header.findIndex(h => h.includes('date'));
   const camIdx = header.findIndex(h => h.includes('camera') || h.includes('item') || h.includes('code'));
-  const uploadIdx = header.findIndex(h => h.includes('upload'));
-  const rawIdx = header.findIndex(h => h.includes('raw'));
+  const qcdIdx = header.findIndex(h => h.includes('qc') || h.includes('raw'));
   const easyIdx = header.findIndex(h => h.includes('easy'));
   const mediumIdx = header.findIndex(h => h.includes('medium'));
   const hardIdx = header.findIndex(h => h.includes('hard'));
@@ -32,7 +31,7 @@ function parseCsv(text: string) {
   const di = dateIdx >= 0 ? dateIdx : 0;
   const ci = camIdx >= 0 ? camIdx : 1;
   const num = (cols: string[], idx: number) => (idx >= 0 && cols[idx] !== undefined && cols[idx] !== '' ? Number(cols[idx]) : undefined);
-  const out: { date: string; itemCode: string; hoursUploaded?: number; hoursRaw?: number; hoursEasy?: number; hoursMedium?: number; hoursHard?: number }[] = [];
+  const out: { date: string; itemCode: string; hoursRaw?: number; hoursEasy?: number; hoursMedium?: number; hoursHard?: number }[] = [];
   for (let i = startRow; i < lines.length; i++) {
     const cols = lines[i].split(',').map(c => c.trim());
     const date = cols[di];
@@ -40,8 +39,7 @@ function parseCsv(text: string) {
     if (!date || !itemCode) continue;
     out.push({
       date, itemCode,
-      hoursUploaded: num(cols, uploadIdx),
-      hoursRaw: num(cols, rawIdx),
+      hoursRaw: num(cols, qcdIdx),
       hoursEasy: num(cols, easyIdx),
       hoursMedium: num(cols, mediumIdx),
       hoursHard: num(cols, hardIdx),
@@ -89,9 +87,9 @@ export const HoursReportView: React.FC<HoursReportViewProps> = ({ rows, onUpdate
 
   const downloadSample = () => {
     const sample = [
-      'Date,Camera,Hours Uploaded,Raw Footage Hours,Easy Hours,Medium Hours,Hard Hours',
-      '2026-12-02,NP_030,6,5,2,2,1',
-      '2026-12-02,NP_031,4,4,1,2,1',
+      "Date,Camera,QC'd Hours,Easy Hours,Medium Hours,Hard Hours",
+      '2026-12-02,NP_030,5,2,2,1',
+      '2026-12-02,NP_031,4,1,2,1',
     ].join('\n');
     const blob = new Blob([sample], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
@@ -128,42 +126,6 @@ export const HoursReportView: React.FC<HoursReportViewProps> = ({ rows, onUpdate
         </button>
       </div>
 
-      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
-        <p className="text-[11px] font-semibold text-slate-600 mb-1.5">CSV format — one row per date + camera, matched onto existing report rows:</p>
-        <div className="overflow-x-auto">
-          <table className="text-[11px] border-collapse">
-            <thead>
-              <tr className="text-slate-500">
-                {['Date', 'Camera', 'Hours Uploaded', 'Raw Footage Hours', 'Easy Hours', 'Medium Hours', 'Hard Hours'].map(h => (
-                  <th key={h} className="px-2 py-1 border border-slate-200 bg-white font-semibold text-left">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="text-slate-700">
-              <tr>
-                <td className="px-2 py-1 border border-slate-200">2026-12-02</td>
-                <td className="px-2 py-1 border border-slate-200 font-mono">NP_030</td>
-                <td className="px-2 py-1 border border-slate-200">6</td>
-                <td className="px-2 py-1 border border-slate-200">5</td>
-                <td className="px-2 py-1 border border-slate-200">2</td>
-                <td className="px-2 py-1 border border-slate-200">2</td>
-                <td className="px-2 py-1 border border-slate-200">1</td>
-              </tr>
-              <tr>
-                <td className="px-2 py-1 border border-slate-200">2026-12-02</td>
-                <td className="px-2 py-1 border border-slate-200 font-mono">NP_031</td>
-                <td className="px-2 py-1 border border-slate-200">4</td>
-                <td className="px-2 py-1 border border-slate-200">4</td>
-                <td className="px-2 py-1 border border-slate-200">1</td>
-                <td className="px-2 py-1 border border-slate-200">2</td>
-                <td className="px-2 py-1 border border-slate-200">1</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p className="text-[11px] text-slate-400 mt-1.5">Not QC'd = Uploaded − Raw (not yet checked). Rejected = Raw − (Easy+Medium+Hard) (checked but invalid).</p>
-      </div>
-
       <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-slate-500 text-xs uppercase">
@@ -172,8 +134,7 @@ export const HoursReportView: React.FC<HoursReportViewProps> = ({ rows, onUpdate
               <th className="text-left px-3 py-2">Camera</th>
               <th className="text-left px-3 py-2">Worker</th>
               <th className="text-left px-3 py-2">Hours Collected</th>
-              <th className="text-left px-3 py-2">Uploaded</th>
-              <th className="text-left px-3 py-2">Raw</th>
+              <th className="text-left px-3 py-2">QC'd</th>
               <th className="text-left px-3 py-2">Easy</th>
               <th className="text-left px-3 py-2">Medium</th>
               <th className="text-left px-3 py-2">Hard</th>
@@ -185,7 +146,7 @@ export const HoursReportView: React.FC<HoursReportViewProps> = ({ rows, onUpdate
           <tbody className="divide-y divide-slate-100">
             {filtered.map(r => {
               const approved = (r.hoursEasy || 0) + (r.hoursMedium || 0) + (r.hoursHard || 0);
-              const notQcd = r.hoursUploaded !== undefined && r.hoursRaw !== undefined ? r.hoursUploaded - r.hoursRaw : undefined;
+              const notQcd = r.hoursCollected !== undefined && r.hoursRaw !== undefined ? r.hoursCollected - r.hoursRaw : undefined;
               const rejected = r.hoursRaw !== undefined ? r.hoursRaw - approved : undefined;
               return (
                 <tr key={r.id}>
@@ -193,7 +154,6 @@ export const HoursReportView: React.FC<HoursReportViewProps> = ({ rows, onUpdate
                   <td className="px-3 py-1.5 text-xs font-mono">{r.itemCode}</td>
                   <td className="px-3 py-1.5 text-xs">{r.personName}</td>
                   <td className="px-3 py-1.5"><NumberCell value={r.hoursCollected} onSave={v => onUpdateRow(r.id, { hoursCollected: v })} /></td>
-                  <td className="px-3 py-1.5"><NumberCell value={r.hoursUploaded} onSave={v => onUpdateRow(r.id, { hoursUploaded: v })} /></td>
                   <td className="px-3 py-1.5"><NumberCell value={r.hoursRaw} onSave={v => onUpdateRow(r.id, { hoursRaw: v })} /></td>
                   <td className="px-3 py-1.5"><NumberCell value={r.hoursEasy} onSave={v => onUpdateRow(r.id, { hoursEasy: v })} /></td>
                   <td className="px-3 py-1.5"><NumberCell value={r.hoursMedium} onSave={v => onUpdateRow(r.id, { hoursMedium: v })} /></td>
@@ -205,7 +165,7 @@ export const HoursReportView: React.FC<HoursReportViewProps> = ({ rows, onUpdate
               );
             })}
             {!filtered.length && (
-              <tr><td colSpan={12} className="px-3 py-10 text-center text-slate-400 text-xs">No rows in this date range.</td></tr>
+              <tr><td colSpan={11} className="px-3 py-10 text-center text-slate-400 text-xs">No rows in this date range.</td></tr>
             )}
           </tbody>
         </table>
