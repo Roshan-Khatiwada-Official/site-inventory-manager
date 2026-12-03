@@ -19,8 +19,8 @@ interface UserProfileModalProps {
   onSave: (u: UserAccount) => void;
   onSetKit: (collectorId: string, picks: KitPick[]) => void;
   onOpenKit: () => void;
-  onSavePayout: (personId: string, changes: { hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number }) => void;
-  onSaveApprovedRates: (changes: { easyRate?: number; mediumRate?: number; hardRate?: number }) => void;
+  onSavePayout: (personId: string, changes: { hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number; subtractRejected?: boolean }) => void;
+  onSaveApprovedRates: (changes: { vendorRate?: number; easyRate?: number; mediumRate?: number; hardRate?: number }) => void;
 }
 
 export const UserProfileModal: React.FC<UserProfileModalProps> = ({
@@ -42,20 +42,20 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const [payTab, setPayTab] = useState<'vendor' | 'approved'>('vendor');
   const [payoutFrom, setPayoutFrom] = useState('');
   const [payoutTo, setPayoutTo] = useState('');
-  const [rateDraft, setRateDraft] = useState(String(payout?.hourlyRate ?? 0));
   const [releasedDraft, setReleasedDraft] = useState(String(payout?.amountReleased ?? 0));
   const [releasedApprovedDraft, setReleasedApprovedDraft] = useState(String(payout?.amountReleasedApproved ?? 0));
-  const [subtractRejected, setSubtractRejected] = useState(false);
+  const subtractRejected = payout?.subtractRejected ?? false;
+  const [vendorRateDraft, setVendorRateDraft] = useState(String(approvedRates.vendorRate ?? 0));
   const [easyRateDraft, setEasyRateDraft] = useState(String(approvedRates.easyRate ?? 0));
   const [mediumRateDraft, setMediumRateDraft] = useState(String(approvedRates.mediumRate ?? 0));
   const [hardRateDraft, setHardRateDraft] = useState(String(approvedRates.hardRate ?? 0));
   useEffect(() => {
-    setRateDraft(String(payout?.hourlyRate ?? 0));
     setReleasedDraft(String(payout?.amountReleased ?? 0));
     setReleasedApprovedDraft(String(payout?.amountReleasedApproved ?? 0));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user.id]);
   useEffect(() => {
+    setVendorRateDraft(String(approvedRates.vendorRate ?? 0));
     setEasyRateDraft(String(approvedRates.easyRate ?? 0));
     setMediumRateDraft(String(approvedRates.mediumRate ?? 0));
     setHardRateDraft(String(approvedRates.hardRate ?? 0));
@@ -124,11 +124,15 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
   const payoutRows = myRows.filter(r => (!payoutFrom || r.date >= payoutFrom) && (!payoutTo || r.date <= payoutTo));
   const hoursCollectedInRange = payoutRows.reduce((s, r) => s + (r.hoursCollected || 0), 0);
-  const rate = Number(rateDraft) || 0;
+  const rate = Number(vendorRateDraft) || 0;
   const amountToBeReleased = rate * hoursCollectedInRange;
   const amountReleased = Number(releasedDraft) || 0;
   const remaining = amountToBeReleased - amountReleased;
-  const savePayout = () => onSavePayout(user.id, { hourlyRate: rate, amountReleased });
+  const savePayout = () => {
+    onSavePayout(user.id, { amountReleased });
+    onSaveApprovedRates({ vendorRate: rate });
+  };
+  const toggleSubtractRejected = () => onSavePayout(user.id, { subtractRejected: !subtractRejected });
 
   const easySum = payoutRows.reduce((s, r) => s + (r.hoursEasy || 0), 0);
   const mediumSum = payoutRows.reduce((s, r) => s + (r.hoursMedium || 0), 0);
@@ -328,7 +332,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
                     {payTab === 'vendor' ? (
                       <>
-                        <label className="text-[11px] text-slate-500 block mb-2">Rate/hour <input type="number" step="0.01" value={rateDraft} onChange={e => setRateDraft(e.target.value)} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
+                        <label className="text-[11px] text-slate-500 block mb-2">Rate/hour <input type="number" step="0.01" value={vendorRateDraft} onChange={e => setVendorRateDraft(e.target.value)} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /> <span className="text-slate-400">(shared across all workers)</span></label>
                         <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
                           <table className="w-full text-xs">
                             <thead className="bg-slate-50 text-slate-500 text-left">
@@ -368,7 +372,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                             <label className="text-[11px] text-slate-500">Hard rate <input type="number" step="0.01" value={hardRateDraft} onChange={e => setHardRateDraft(e.target.value)} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
                           </div>
                           <label className="flex items-center gap-1.5 text-[11px] text-slate-600">
-                            <input type="checkbox" checked={subtractRejected} onChange={e => setSubtractRejected(e.target.checked)} />
+                            <input type="checkbox" checked={subtractRejected} onChange={toggleSubtractRejected} />
                             Subtract rejected hours?
                           </label>
                         </div>

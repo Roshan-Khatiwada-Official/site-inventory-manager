@@ -45,7 +45,7 @@ export default function App() {
   const [workAssignments2, setWorkAssignments2] = useState<WorkAssignment2[]>([]);
   const [hoursReportRows, setHoursReportRows] = useState<HoursReportRow[]>([]);
   const [payouts, setPayouts] = useState<WorkerPayout[]>([]);
-  const [approvedRates, setApprovedRates] = useState<ApprovedPayRates>({ easyRate: 0, mediumRate: 0, hardRate: 0, updatedAt: '' });
+  const [approvedRates, setApprovedRates] = useState<ApprovedPayRates>({ vendorRate: 0, easyRate: 0, mediumRate: 0, hardRate: 0, updatedAt: '' });
   const [initialLoadDone, setInitialLoadDone] = useState(false);
   const [initialLoadError, setInitialLoadError] = useState<string | null>(null);
 
@@ -410,12 +410,12 @@ export default function App() {
     async () => { const { rows } = await api.getHoursReport(); setHoursReportRows(rows); },
     (r) => r.created > 0 ? `Added ${r.created} missing row(s) from history.` : 'Already up to date — nothing missing.'
   ));
-  const savePayout = (personId: string, changes: { hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number }) => withBusy(() => runAction(
+  const savePayout = (personId: string, changes: { hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number; subtractRejected?: boolean }) => withBusy(() => runAction(
     () => api.savePayout(personId, changes),
     ({ payout }) => setPayouts(prev => (prev.some(p => p.personId === payout.personId) ? prev.map(p => (p.personId === payout.personId ? payout : p)) : [...prev, payout])),
     'Saved.'
   ));
-  const saveApprovedRates = (changes: { easyRate?: number; mediumRate?: number; hardRate?: number }) => withBusy(() => runAction(
+  const saveApprovedRates = (changes: { vendorRate?: number; easyRate?: number; mediumRate?: number; hardRate?: number }) => withBusy(() => runAction(
     () => api.saveApprovedRates(changes),
     ({ rates }) => setApprovedRates(rates),
     'Saved.'

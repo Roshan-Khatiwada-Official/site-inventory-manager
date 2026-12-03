@@ -236,12 +236,13 @@ export function toWorkerPayout(p: DbWorkerPayout): WorkerPayout {
     hourlyRate: p.hourlyRate,
     amountReleased: p.amountReleased,
     amountReleasedApproved: p.amountReleasedApproved,
+    subtractRejected: p.subtractRejected,
     updatedAt: p.updatedAt,
   };
 }
 
-export function toApprovedPayRates(r: { easyRate: number; mediumRate: number; hardRate: number; updatedAt: string }): ApprovedPayRates {
-  return { easyRate: r.easyRate, mediumRate: r.mediumRate, hardRate: r.hardRate, updatedAt: r.updatedAt };
+export function toApprovedPayRates(r: { vendorRate: number; easyRate: number; mediumRate: number; hardRate: number; updatedAt: string }): ApprovedPayRates {
+  return { vendorRate: r.vendorRate, easyRate: r.easyRate, mediumRate: r.mediumRate, hardRate: r.hardRate, updatedAt: r.updatedAt };
 }
 
 export function toSiteRequest(r: DbSiteRequest): SiteRequest {

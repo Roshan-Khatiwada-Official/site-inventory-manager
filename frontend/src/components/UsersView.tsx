@@ -21,8 +21,8 @@ interface UsersViewProps {
   onSave: (u: UserAccount) => void;
   onDelete: (id: string) => void;
   onSetKit: (collectorId: string, picks: KitPick[]) => void;
-  onSavePayout: (personId: string, changes: { hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number }) => void;
-  onSaveApprovedRates: (changes: { easyRate?: number; mediumRate?: number; hardRate?: number }) => void;
+  onSavePayout: (personId: string, changes: { hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number; subtractRejected?: boolean }) => void;
+  onSaveApprovedRates: (changes: { vendorRate?: number; easyRate?: number; mediumRate?: number; hardRate?: number }) => void;
 }
 
 const ROLES: UserRole[] = ['Admin', 'Site Finder', 'Data Collector', 'Field Worker'];

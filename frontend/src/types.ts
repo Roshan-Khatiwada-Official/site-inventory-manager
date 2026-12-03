@@ -243,10 +243,12 @@ export interface WorkerPayout {
   hourlyRate: number;
   amountReleased: number;
   amountReleasedApproved: number;
+  subtractRejected: boolean;
   updatedAt: string;
 }
 
 export interface ApprovedPayRates {
+  vendorRate: number;
   easyRate: number;
   mediumRate: number;
   hardRate: number;

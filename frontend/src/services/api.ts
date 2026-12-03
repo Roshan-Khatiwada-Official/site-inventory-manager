@@ -153,9 +153,9 @@ export const importApprovedHours = (
 export const resyncHoursReport = () => post<{ before: number; after: number; created: number }>('/api/v2/hours-report/resync');
 
 export const getPayouts = () => request<{ payouts: WorkerPayout[] }>('/api/v2/payouts');
-export const savePayout = (personId: string, changes: { hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number }) =>
+export const savePayout = (personId: string, changes: { hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number; subtractRejected?: boolean }) =>
   patch<{ payout: WorkerPayout }>(`/api/v2/payouts/${personId}`, changes);
 
 export const getApprovedRates = () => request<{ rates: ApprovedPayRates }>('/api/v2/approved-rates');
-export const saveApprovedRates = (changes: { easyRate?: number; mediumRate?: number; hardRate?: number }) =>
+export const saveApprovedRates = (changes: { vendorRate?: number; easyRate?: number; mediumRate?: number; hardRate?: number }) =>
   patch<{ rates: ApprovedPayRates }>('/api/v2/approved-rates', changes);

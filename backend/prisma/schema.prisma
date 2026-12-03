@@ -329,21 +329,28 @@ model HoursReportRow {
 model WorkerPayout {
   id             String @id @default(cuid())
   personId       String @unique
+  // Deprecated — Pay-for-Vendor rate is now global (see ApprovedPayRates.vendorRate).
+  // Column kept to avoid a destructive migration; no longer read or written.
   hourlyRate     Float  @default(0)
   amountReleased Float  @default(0)
   // "Pay for Approved" tab — separate running ledger from the vendor-pay
   // fields above, paid out against easy/medium/hard QC'd hours instead.
   amountReleasedApproved Float @default(0)
+  // Whether Rejected Hours × the global vendor rate should be deducted from
+  // this worker's Pay-for-Approved total — shared between the profile popup
+  // and the all-workers Payments Report so both reflect the same choice.
+  subtractRejected Boolean @default(false)
   updatedAt      String
 
   @@map("worker_payouts")
 }
 
-// Single global row holding the per-hour pay rates for the "Pay for
-// Approved" tab (Easy/Medium/Hard) — shared across all workers, unlike
-// WorkerPayout.hourlyRate which is per-worker.
+// Single global row holding the per-hour pay rates shared across every
+// worker: vendorRate (Pay for Vendor) and Easy/Medium/Hard (Pay for
+// Approved) — unlike WorkerPayout, which holds per-worker amounts released.
 model ApprovedPayRates {
   id         String @id @default("global")
+  vendorRate Float  @default(0)
   easyRate   Float  @default(0)
   mediumRate Float  @default(0)
   hardRate   Float  @default(0)

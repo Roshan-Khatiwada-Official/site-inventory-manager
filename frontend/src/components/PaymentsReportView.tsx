@@ -6,8 +6,8 @@ interface PaymentsReportViewProps {
   hoursReportRows: HoursReportRow[];
   payouts: WorkerPayout[];
   approvedRates: ApprovedPayRates;
-  onSavePayout: (personId: string, changes: { hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number }) => void;
-  onSaveApprovedRates: (changes: { easyRate?: number; mediumRate?: number; hardRate?: number }) => void;
+  onSavePayout: (personId: string, changes: { hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number; subtractRejected?: boolean }) => void;
+  onSaveApprovedRates: (changes: { vendorRate?: number; easyRate?: number; mediumRate?: number; hardRate?: number }) => void;
 }
 
 function RateInput({ value, onCommit }: { value: number; onCommit: (v: number) => void }) {
@@ -26,10 +26,12 @@ export const PaymentsReportView: React.FC<PaymentsReportViewProps> = ({
   const [tab, setTab] = useState<'vendor' | 'approved'>('vendor');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [vendorRateDraft, setVendorRateDraft] = useState(String(approvedRates.vendorRate ?? 0));
   const [easyRateDraft, setEasyRateDraft] = useState(String(approvedRates.easyRate ?? 0));
   const [mediumRateDraft, setMediumRateDraft] = useState(String(approvedRates.mediumRate ?? 0));
   const [hardRateDraft, setHardRateDraft] = useState(String(approvedRates.hardRate ?? 0));
   useEffect(() => {
+    setVendorRateDraft(String(approvedRates.vendorRate ?? 0));
     setEasyRateDraft(String(approvedRates.easyRate ?? 0));
     setMediumRateDraft(String(approvedRates.mediumRate ?? 0));
     setHardRateDraft(String(approvedRates.hardRate ?? 0));
@@ -37,9 +39,11 @@ export const PaymentsReportView: React.FC<PaymentsReportViewProps> = ({
   }, [approvedRates.updatedAt]);
 
   const workers = users.filter(u => CAN_COLLECT.includes(u.role));
+  const vendorRate = Number(vendorRateDraft) || 0;
   const easyRate = Number(easyRateDraft) || 0;
   const mediumRate = Number(mediumRateDraft) || 0;
   const hardRate = Number(hardRateDraft) || 0;
+  const commitVendorRate = () => onSaveApprovedRates({ vendorRate });
   const commitRates = () => onSaveApprovedRates({ easyRate, mediumRate, hardRate });
 
   const rowsFor = (personId: string) =>
@@ -69,48 +73,46 @@ export const PaymentsReportView: React.FC<PaymentsReportViewProps> = ({
       </div>
 
       {tab === 'vendor' ? (
-        <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead className="bg-slate-50 text-slate-500 text-left">
-              <tr>
-                <th className="px-3 py-2 font-semibold">SN</th>
-                <th className="px-3 py-2 font-semibold">Name</th>
-                <th className="px-3 py-2 font-semibold">Rate/hour</th>
-                <th className="px-3 py-2 font-semibold">Hours Collected</th>
-                <th className="px-3 py-2 font-semibold">Amount to be Released</th>
-                <th className="px-3 py-2 font-semibold">Amount Released</th>
-                <th className="px-3 py-2 font-semibold">Remaining with Operator</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {workers.map((u, i) => {
-                const payout = payouts.find(p => p.personId === u.id);
-                const rows = rowsFor(u.id);
-                const hoursCollected = rows.reduce((s, r) => s + (r.hoursCollected || 0), 0);
-                const rate = payout?.hourlyRate ?? 0;
-                const amountToBeReleased = rate * hoursCollected;
-                const amountReleased = payout?.amountReleased ?? 0;
-                const remaining = amountToBeReleased - amountReleased;
-                return (
-                  <tr key={u.id}>
-                    <td className="px-3 py-1.5">{i + 1}</td>
-                    <td className="px-3 py-1.5 font-semibold text-slate-800">{u.name}</td>
-                    <td className="px-3 py-1.5">
-                      <RateInput value={rate} onCommit={v => onSavePayout(u.id, { hourlyRate: v })} />
-                    </td>
-                    <td className="px-3 py-1.5 font-semibold">{hoursCollected.toFixed(1)}</td>
-                    <td className="px-3 py-1.5 font-semibold text-blue-600">{amountToBeReleased.toFixed(2)}</td>
-                    <td className="px-3 py-1.5">
-                      <RateInput value={amountReleased} onCommit={v => onSavePayout(u.id, { amountReleased: v })} />
-                    </td>
-                    <td className="px-3 py-1.5 font-semibold text-emerald-600">{remaining.toFixed(2)}</td>
-                  </tr>
-                );
-              })}
-              {!workers.length && <tr><td colSpan={7} className="px-3 py-10 text-center text-slate-400">No workers yet.</td></tr>}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <label className="text-[11px] text-slate-500 block">Rate/hour <input type="number" step="0.01" value={vendorRateDraft} onChange={e => setVendorRateDraft(e.target.value)} onBlur={commitVendorRate} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /> <span className="text-slate-400">(shared across all workers)</span></label>
+          <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="bg-slate-50 text-slate-500 text-left">
+                <tr>
+                  <th className="px-3 py-2 font-semibold">SN</th>
+                  <th className="px-3 py-2 font-semibold">Name</th>
+                  <th className="px-3 py-2 font-semibold">Hours Collected</th>
+                  <th className="px-3 py-2 font-semibold">Amount to be Released</th>
+                  <th className="px-3 py-2 font-semibold">Amount Released</th>
+                  <th className="px-3 py-2 font-semibold">Remaining with Operator</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {workers.map((u, i) => {
+                  const payout = payouts.find(p => p.personId === u.id);
+                  const rows = rowsFor(u.id);
+                  const hoursCollected = rows.reduce((s, r) => s + (r.hoursCollected || 0), 0);
+                  const amountToBeReleased = vendorRate * hoursCollected;
+                  const amountReleased = payout?.amountReleased ?? 0;
+                  const remaining = amountToBeReleased - amountReleased;
+                  return (
+                    <tr key={u.id}>
+                      <td className="px-3 py-1.5">{i + 1}</td>
+                      <td className="px-3 py-1.5 font-semibold text-slate-800">{u.name}</td>
+                      <td className="px-3 py-1.5 font-semibold">{hoursCollected.toFixed(1)}</td>
+                      <td className="px-3 py-1.5 font-semibold text-blue-600">{amountToBeReleased.toFixed(2)}</td>
+                      <td className="px-3 py-1.5">
+                        <RateInput value={amountReleased} onCommit={v => onSavePayout(u.id, { amountReleased: v })} />
+                      </td>
+                      <td className="px-3 py-1.5 font-semibold text-emerald-600">{remaining.toFixed(2)}</td>
+                    </tr>
+                  );
+                })}
+                {!workers.length && <tr><td colSpan={6} className="px-3 py-10 text-center text-slate-400">No workers yet.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </>
       ) : (
         <>
           <div className="flex items-center gap-2 flex-wrap">
@@ -127,6 +129,7 @@ export const PaymentsReportView: React.FC<PaymentsReportViewProps> = ({
                   <th className="px-3 py-2 font-semibold">Approved Hours</th>
                   <th className="px-3 py-2 font-semibold">Amount (of Hours)</th>
                   <th className="px-3 py-2 font-semibold">Rejected Hours</th>
+                  <th className="px-3 py-2 font-semibold">Subtract?</th>
                   <th className="px-3 py-2 font-semibold">Amount Released (Salary)</th>
                   <th className="px-3 py-2 font-semibold">Total</th>
                   <th className="px-3 py-2 font-semibold">Grand Total</th>
@@ -145,11 +148,12 @@ export const PaymentsReportView: React.FC<PaymentsReportViewProps> = ({
                     const approved = r.hoursApproved || 0;
                     return s + (r.hoursRaw !== undefined ? Math.max(0, r.hoursRaw - approved) : 0);
                   }, 0);
+                  const subtractRejected = payout?.subtractRejected ?? false;
+                  const rejectedDeduction = subtractRejected ? rejectedHours * vendorRate : 0;
                   const amountReleasedApproved = payout?.amountReleasedApproved ?? 0;
                   const hoursCollected = rows.reduce((s, r) => s + (r.hoursCollected || 0), 0);
-                  const vendorRate = payout?.hourlyRate ?? 0;
                   const vendorRemaining = vendorRate * hoursCollected - (payout?.amountReleased ?? 0);
-                  const total = amountOfHours - amountReleasedApproved;
+                  const total = amountOfHours - amountReleasedApproved - rejectedDeduction;
                   const grandTotal = total + vendorRemaining;
                   return (
                     <tr key={u.id}>
@@ -158,6 +162,9 @@ export const PaymentsReportView: React.FC<PaymentsReportViewProps> = ({
                       <td className="px-3 py-1.5 font-semibold">{approvedHours.toFixed(1)}</td>
                       <td className="px-3 py-1.5 font-semibold text-blue-600">{amountOfHours.toFixed(2)}</td>
                       <td className="px-3 py-1.5 font-semibold text-red-600">{rejectedHours.toFixed(1)}</td>
+                      <td className="px-3 py-1.5 text-center">
+                        <input type="checkbox" checked={subtractRejected} onChange={() => onSavePayout(u.id, { subtractRejected: !subtractRejected })} />
+                      </td>
                       <td className="px-3 py-1.5">
                         <RateInput value={amountReleasedApproved} onCommit={v => onSavePayout(u.id, { amountReleasedApproved: v })} />
                       </td>
@@ -166,7 +173,7 @@ export const PaymentsReportView: React.FC<PaymentsReportViewProps> = ({
                     </tr>
                   );
                 })}
-                {!workers.length && <tr><td colSpan={8} className="px-3 py-10 text-center text-slate-400">No workers yet.</td></tr>}
+                {!workers.length && <tr><td colSpan={9} className="px-3 py-10 text-center text-slate-400">No workers yet.</td></tr>}
               </tbody>
             </table>
           </div>

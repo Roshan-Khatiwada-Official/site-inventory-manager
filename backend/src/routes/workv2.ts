@@ -268,14 +268,15 @@ workV2Router.get('/payouts', async (_req, res) => {
 
 workV2Router.patch('/payouts/:personId', async (req, res) => {
   try {
-    const { hourlyRate, amountReleased, amountReleasedApproved } = req.body as {
-      hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number;
+    const { hourlyRate, amountReleased, amountReleasedApproved, subtractRejected } = req.body as {
+      hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number; subtractRejected?: boolean;
     };
     const now = nowIso();
     const common = {
       ...(hourlyRate !== undefined ? { hourlyRate } : {}),
       ...(amountReleased !== undefined ? { amountReleased } : {}),
       ...(amountReleasedApproved !== undefined ? { amountReleasedApproved } : {}),
+      ...(subtractRejected !== undefined ? { subtractRejected } : {}),
       updatedAt: now,
     };
     const row = await prisma.workerPayout.upsert({
@@ -285,6 +286,7 @@ workV2Router.patch('/payouts/:personId', async (req, res) => {
         hourlyRate: hourlyRate || 0,
         amountReleased: amountReleased || 0,
         amountReleasedApproved: amountReleasedApproved || 0,
+        subtractRejected: subtractRejected || false,
         updatedAt: now,
       },
       update: common,
@@ -301,7 +303,7 @@ workV2Router.patch('/payouts/:personId', async (req, res) => {
 workV2Router.get('/approved-rates', async (_req, res) => {
   try {
     const row = await prisma.approvedPayRates.findUnique({ where: { id: 'global' } });
-    res.json({ ok: true, rates: row ? toApprovedPayRates(row) : { easyRate: 0, mediumRate: 0, hardRate: 0, updatedAt: '' } });
+    res.json({ ok: true, rates: row ? toApprovedPayRates(row) : { vendorRate: 0, easyRate: 0, mediumRate: 0, hardRate: 0, updatedAt: '' } });
   } catch (err) {
     console.error('GET /api/v2/approved-rates failed:', err);
     res.status(500).json({ ok: false, error: 'Could not load the approved pay rates.' });
@@ -310,12 +312,22 @@ workV2Router.get('/approved-rates', async (_req, res) => {
 
 workV2Router.patch('/approved-rates', async (req, res) => {
   try {
-    const { easyRate, mediumRate, hardRate } = req.body as { easyRate?: number; mediumRate?: number; hardRate?: number };
+    const { vendorRate, easyRate, mediumRate, hardRate } = req.body as {
+      vendorRate?: number; easyRate?: number; mediumRate?: number; hardRate?: number;
+    };
     const now = nowIso();
     const row = await prisma.approvedPayRates.upsert({
       where: { id: 'global' },
-      create: { id: 'global', easyRate: easyRate || 0, mediumRate: mediumRate || 0, hardRate: hardRate || 0, updatedAt: now },
+      create: {
+        id: 'global',
+        vendorRate: vendorRate || 0,
+        easyRate: easyRate || 0,
+        mediumRate: mediumRate || 0,
+        hardRate: hardRate || 0,
+        updatedAt: now,
+      },
       update: {
+        ...(vendorRate !== undefined ? { vendorRate } : {}),
         ...(easyRate !== undefined ? { easyRate } : {}),
         ...(mediumRate !== undefined ? { mediumRate } : {}),
         ...(hardRate !== undefined ? { hardRate } : {}),
