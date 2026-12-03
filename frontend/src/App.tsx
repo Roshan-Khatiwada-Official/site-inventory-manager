@@ -24,7 +24,6 @@ import { InventoryView } from './components/InventoryView';
 import { AssignmentsView } from './components/AssignmentsView';
 import { RequestsView } from './components/RequestsView';
 import { ReportsHubView } from './components/ReportsHubView';
-import { PaymentsReportView } from './components/PaymentsReportView';
 import { AvailableSitesView } from './components/AvailableSitesView';
 import { MyWorkV2View } from './components/MyWorkV2View';
 import { UsersView } from './components/UsersView';
@@ -517,12 +516,6 @@ export default function App() {
             onUpdateHoursRow={updateHoursReportRow}
             onImportHours={importApprovedHours}
             onResyncHours={resyncHoursReport}
-          />
-        )}
-        {role === 'Admin' && activeTab === 'paymentsreport' && (
-          <PaymentsReportView
-            users={users}
-            hoursReportRows={hoursReportRows}
             payouts={payouts}
             approvedRates={approvedRates}
             onSavePayout={savePayout}
@@ -597,7 +590,7 @@ export default function App() {
 }
 
 function roleTabIds(role: UserAccount['role']): string[] {
-  if (role === 'Admin') return ['sites', 'inventory', 'assignments', 'requests', 'reports', 'paymentsreport', 'users'];
+  if (role === 'Admin') return ['sites', 'inventory', 'assignments', 'requests', 'reports', 'users'];
   if (role === 'Site Finder') return ['mysites'];
   if (role === 'Field Worker') return ['mysites', 'available', 'mywork'];
   return ['available', 'mywork'];

@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Assignment, HoursReportRow, InventoryItem, Site, UserAccount } from '../types';
+import { Assignment, HoursReportRow, InventoryItem, Site, UserAccount, WorkerPayout, ApprovedPayRates } from '../types';
 import { ReportsView } from './ReportsView';
 import { CollectionReportView } from './CollectionReportView';
 import { HoursReportView } from './HoursReportView';
+import { PaymentsReportView } from './PaymentsReportView';
 
 interface ReportsHubViewProps {
   sites: Site[];
@@ -17,16 +18,22 @@ interface ReportsHubViewProps {
   }) => void;
   onImportHours: (entries: { date: string; itemCode: string; hoursRaw?: number; hoursEasy?: number; hoursMedium?: number; hoursHard?: number }[]) => void;
   onResyncHours: () => void;
+  payouts: WorkerPayout[];
+  approvedRates: ApprovedPayRates;
+  onSavePayout: (personId: string, changes: { hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number; subtractRejected?: boolean }) => void;
+  onSaveApprovedRates: (changes: { vendorRate?: number; easyRate?: number; mediumRate?: number; hardRate?: number }) => void;
 }
 
 const SECTIONS = [
   { id: 'overview', label: 'Overview' },
   { id: 'shootlog', label: 'Shoot Log' },
   { id: 'hours', label: 'Hours' },
+  { id: 'payments', label: 'Payments' },
 ] as const;
 
 export const ReportsHubView: React.FC<ReportsHubViewProps> = ({
   sites, assignments, users, inventory, hoursReportRows, onUpdateHoursRow, onImportHours, onResyncHours,
+  payouts, approvedRates, onSavePayout, onSaveApprovedRates,
 }) => {
   const [section, setSection] = useState<typeof SECTIONS[number]['id']>('overview');
 
@@ -45,6 +52,16 @@ export const ReportsHubView: React.FC<ReportsHubViewProps> = ({
       {section === 'shootlog' && <CollectionReportView assignments={assignments} sites={sites} inventory={inventory} />}
       {section === 'hours' && (
         <HoursReportView rows={hoursReportRows} onUpdateRow={onUpdateHoursRow} onImport={onImportHours} onResync={onResyncHours} />
+      )}
+      {section === 'payments' && (
+        <PaymentsReportView
+          users={users}
+          hoursReportRows={hoursReportRows}
+          payouts={payouts}
+          approvedRates={approvedRates}
+          onSavePayout={onSavePayout}
+          onSaveApprovedRates={onSaveApprovedRates}
+        />
       )}
     </div>
   );
