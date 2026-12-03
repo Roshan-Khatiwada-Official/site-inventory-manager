@@ -162,11 +162,19 @@ workV2Router.patch('/hours-report/:id', async (req, res) => {
     const existing = await prisma.hoursReportRow.findUnique({ where: { id: req.params.id } });
     if (!existing) return res.status(404).json({ ok: false, error: 'Row not found.' });
     const touchesApproval = [hoursApproved, hoursUploaded, hoursRaw, hoursEasy, hoursMedium, hoursHard].some(v => v !== undefined);
+    // hoursApproved always tracks easy+medium+hard — if any of those three
+    // change (and the caller didn't pass an explicit hoursApproved), recompute
+    // it from the merged (existing + incoming) values rather than leaving it stale.
+    const touchesBreakdown = [hoursEasy, hoursMedium, hoursHard].some(v => v !== undefined);
+    const mergedEasy = hoursEasy !== undefined ? hoursEasy : existing.hoursEasy;
+    const mergedMedium = hoursMedium !== undefined ? hoursMedium : existing.hoursMedium;
+    const mergedHard = hoursHard !== undefined ? hoursHard : existing.hoursHard;
+    const recomputedApproved = (mergedEasy || 0) + (mergedMedium || 0) + (mergedHard || 0);
     const row = await prisma.hoursReportRow.update({
       where: { id: req.params.id },
       data: {
         ...(hoursCollected !== undefined ? { hoursCollected } : {}),
-        ...(hoursApproved !== undefined ? { hoursApproved } : {}),
+        ...(hoursApproved !== undefined ? { hoursApproved } : (touchesBreakdown ? { hoursApproved: recomputedApproved } : {})),
         ...(hoursUploaded !== undefined ? { hoursUploaded } : {}),
         ...(hoursRaw !== undefined ? { hoursRaw } : {}),
         ...(hoursEasy !== undefined ? { hoursEasy } : {}),
