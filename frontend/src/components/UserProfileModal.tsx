@@ -119,6 +119,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const easyRate = Number(easyRateDraft) || 0;
   const mediumRate = Number(mediumRateDraft) || 0;
   const hardRate = Number(hardRateDraft) || 0;
+  const approvedHoursInRange = easySum + mediumSum + hardSum;
   const amountOfHours = easySum * easyRate + mediumSum * mediumRate + hardSum * hardRate;
   const amountReleasedApproved = Number(releasedApprovedDraft) || 0;
   const approvedTotal = amountOfHours - amountReleasedApproved;
@@ -338,6 +339,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                               <tr>
                                 <th className="px-3 py-2 font-semibold">SN</th>
                                 <th className="px-3 py-2 font-semibold">Amount (of Hours)</th>
+                                <th className="px-3 py-2 font-semibold">Amount to be Released</th>
                                 <th className="px-3 py-2 font-semibold">Amount Released (Salary)</th>
                                 <th className="px-3 py-2 font-semibold">Total</th>
                                 <th className="px-3 py-2 font-semibold">Grand Total</th>
@@ -346,6 +348,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                             <tbody>
                               <tr className="border-t border-slate-100">
                                 <td className="px-3 py-2">1</td>
+                                <td className="px-3 py-2 font-semibold text-slate-800">{approvedHoursInRange.toFixed(1)}</td>
                                 <td className="px-3 py-2 font-semibold text-blue-600">{amountOfHours.toFixed(2)}</td>
                                 <td className="px-3 py-2">
                                   <input type="number" step="0.01" value={releasedApprovedDraft} onChange={e => setReleasedApprovedDraft(e.target.value)}
