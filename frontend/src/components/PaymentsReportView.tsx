@@ -74,113 +74,154 @@ export const PaymentsReportView: React.FC<PaymentsReportViewProps> = ({
         </button>
       </div>
 
-      {tab === 'vendor' ? (
-        <>
-          <label className="text-[11px] text-slate-500 block">Rate/hour <input type="number" step="0.01" value={vendorRateDraft} onChange={e => setVendorRateDraft(e.target.value)} onBlur={commitVendorRate} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /> <span className="text-slate-400">(shared across all workers)</span></label>
-          <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="bg-slate-50 text-slate-500 text-left">
-                <tr>
-                  <th className="px-3 py-2 font-semibold">SN</th>
-                  <th className="px-3 py-2 font-semibold">Name</th>
-                  <th className="px-3 py-2 font-semibold">Hours Collected</th>
-                  <th className="px-3 py-2 font-semibold">Amount to be Released</th>
-                  <th className="px-3 py-2 font-semibold">Amount Released</th>
-                  <th className="px-3 py-2 font-semibold">Remaining with Operator</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {workers.map((u, i) => {
-                  const payout = payouts.find(p => p.personId === u.id);
-                  const rows = rowsFor(u.id);
-                  const hoursCollected = rows.reduce((s, r) => s + (r.hoursCollected || 0), 0);
-                  const amountToBeReleased = vendorRate * hoursCollected;
-                  const amountReleased = payout?.amountReleased ?? 0;
-                  const remaining = amountToBeReleased - amountReleased;
-                  return (
-                    <tr key={u.id}>
+      {tab === 'vendor' ? (() => {
+        const vendorRows = workers.map(u => {
+          const payout = payouts.find(p => p.personId === u.id);
+          const rows = rowsFor(u.id);
+          const hoursCollected = rows.reduce((s, r) => s + (r.hoursCollected || 0), 0);
+          const amountToBeReleased = vendorRate * hoursCollected;
+          const amountReleased = payout?.amountReleased ?? 0;
+          const remaining = amountToBeReleased - amountReleased;
+          return { u, hoursCollected, amountToBeReleased, amountReleased, remaining };
+        });
+        const totals = vendorRows.reduce((acc, r) => ({
+          hoursCollected: acc.hoursCollected + r.hoursCollected,
+          amountToBeReleased: acc.amountToBeReleased + r.amountToBeReleased,
+          amountReleased: acc.amountReleased + r.amountReleased,
+          remaining: acc.remaining + r.remaining,
+        }), { hoursCollected: 0, amountToBeReleased: 0, amountReleased: 0, remaining: 0 });
+        return (
+          <>
+            <label className="text-[11px] text-slate-500 block">Rate/hour <input type="number" step="0.01" value={vendorRateDraft} onChange={e => setVendorRateDraft(e.target.value)} onBlur={commitVendorRate} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /> <span className="text-slate-400">(shared across all workers)</span></label>
+            <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead className="bg-slate-50 text-slate-500 text-left">
+                  <tr>
+                    <th className="px-3 py-2 font-semibold">SN</th>
+                    <th className="px-3 py-2 font-semibold">Name</th>
+                    <th className="px-3 py-2 font-semibold">Hours Collected</th>
+                    <th className="px-3 py-2 font-semibold">Amount to be Released</th>
+                    <th className="px-3 py-2 font-semibold">Amount Released</th>
+                    <th className="px-3 py-2 font-semibold">Remaining with Operator</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {vendorRows.map((r, i) => (
+                    <tr key={r.u.id}>
                       <td className="px-3 py-1.5">{i + 1}</td>
-                      <td className="px-3 py-1.5 font-semibold text-slate-800">{u.name}</td>
-                      <td className="px-3 py-1.5 font-semibold">{hoursCollected.toFixed(1)}</td>
-                      <td className="px-3 py-1.5 font-semibold text-blue-600">{amountToBeReleased.toFixed(2)}</td>
+                      <td className="px-3 py-1.5 font-semibold text-slate-800">{r.u.name}</td>
+                      <td className="px-3 py-1.5 font-semibold">{r.hoursCollected.toFixed(1)}</td>
+                      <td className="px-3 py-1.5 font-semibold text-blue-600">{r.amountToBeReleased.toFixed(2)}</td>
                       <td className="px-3 py-1.5">
-                        <RateInput value={amountReleased} onCommit={v => onSavePayout(u.id, { amountReleased: v })} />
+                        <RateInput value={r.amountReleased} onCommit={v => onSavePayout(r.u.id, { amountReleased: v })} />
                       </td>
-                      <td className="px-3 py-1.5 font-semibold text-emerald-600">{remaining.toFixed(2)}</td>
+                      <td className="px-3 py-1.5 font-semibold text-emerald-600">{r.remaining.toFixed(2)}</td>
                     </tr>
-                  );
-                })}
-                {!workers.length && <tr><td colSpan={6} className="px-3 py-10 text-center text-slate-400">No workers yet.</td></tr>}
-              </tbody>
-            </table>
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="flex items-center gap-2 flex-wrap">
-            <label className="text-[11px] text-slate-500">Easy rate <input type="number" step="0.01" value={easyRateDraft} onChange={e => setEasyRateDraft(e.target.value)} onBlur={commitRates} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
-            <label className="text-[11px] text-slate-500">Medium rate <input type="number" step="0.01" value={mediumRateDraft} onChange={e => setMediumRateDraft(e.target.value)} onBlur={commitRates} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
-            <label className="text-[11px] text-slate-500">Hard rate <input type="number" step="0.01" value={hardRateDraft} onChange={e => setHardRateDraft(e.target.value)} onBlur={commitRates} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
-          </div>
-          <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="bg-slate-50 text-slate-500 text-left">
-                <tr>
-                  <th className="px-3 py-2 font-semibold">SN</th>
-                  <th className="px-3 py-2 font-semibold">Name</th>
-                  <th className="px-3 py-2 font-semibold">Approved Hours</th>
-                  <th className="px-3 py-2 font-semibold">Amount (of Hours)</th>
-                  <th className="px-3 py-2 font-semibold">Rejected Hours</th>
-                  <th className="px-3 py-2 font-semibold">Subtract?</th>
-                  <th className="px-3 py-2 font-semibold">Amount Released (Salary)</th>
-                  <th className="px-3 py-2 font-semibold">Total</th>
-                  <th className="px-3 py-2 font-semibold">Grand Total</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {workers.map((u, i) => {
-                  const payout = payouts.find(p => p.personId === u.id);
-                  const rows = rowsFor(u.id);
-                  const easySum = rows.reduce((s, r) => s + (r.hoursEasy || 0), 0);
-                  const mediumSum = rows.reduce((s, r) => s + (r.hoursMedium || 0), 0);
-                  const hardSum = rows.reduce((s, r) => s + (r.hoursHard || 0), 0);
-                  const approvedHours = easySum + mediumSum + hardSum;
-                  const amountOfHours = easySum * easyRate + mediumSum * mediumRate + hardSum * hardRate;
-                  const rejectedHours = rows.reduce((s, r) => {
-                    const approved = r.hoursApproved || 0;
-                    return s + (r.hoursRaw !== undefined ? Math.max(0, r.hoursRaw - approved) : 0);
-                  }, 0);
-                  const subtractRejected = payout?.subtractRejected ?? false;
-                  const rejectedDeduction = subtractRejected ? rejectedHours * vendorRate : 0;
-                  const amountReleasedApproved = payout?.amountReleasedApproved ?? 0;
-                  const hoursCollected = rows.reduce((s, r) => s + (r.hoursCollected || 0), 0);
-                  const vendorRemaining = vendorRate * hoursCollected - (payout?.amountReleased ?? 0);
-                  const total = amountOfHours - amountReleasedApproved - rejectedDeduction;
-                  const grandTotal = total + vendorRemaining;
-                  return (
-                    <tr key={u.id}>
+                  ))}
+                  {!vendorRows.length && <tr><td colSpan={6} className="px-3 py-10 text-center text-slate-400">No workers yet.</td></tr>}
+                  {!!vendorRows.length && (
+                    <tr className="bg-slate-50 font-bold">
+                      <td className="px-3 py-2" colSpan={2}>Total</td>
+                      <td className="px-3 py-2">{totals.hoursCollected.toFixed(1)}</td>
+                      <td className="px-3 py-2 text-blue-700">{totals.amountToBeReleased.toFixed(2)}</td>
+                      <td className="px-3 py-2">{totals.amountReleased.toFixed(2)}</td>
+                      <td className="px-3 py-2 text-emerald-700">{totals.remaining.toFixed(2)}</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </>
+        );
+      })() : (() => {
+        const approvedRows = workers.map(u => {
+          const payout = payouts.find(p => p.personId === u.id);
+          const rows = rowsFor(u.id);
+          const easySum = rows.reduce((s, r) => s + (r.hoursEasy || 0), 0);
+          const mediumSum = rows.reduce((s, r) => s + (r.hoursMedium || 0), 0);
+          const hardSum = rows.reduce((s, r) => s + (r.hoursHard || 0), 0);
+          const approvedHours = easySum + mediumSum + hardSum;
+          const amountOfHours = easySum * easyRate + mediumSum * mediumRate + hardSum * hardRate;
+          const rejectedHours = rows.reduce((s, r) => {
+            const approved = r.hoursApproved || 0;
+            return s + (r.hoursRaw !== undefined ? Math.max(0, r.hoursRaw - approved) : 0);
+          }, 0);
+          const subtractRejected = payout?.subtractRejected ?? false;
+          const rejectedDeduction = subtractRejected ? rejectedHours * vendorRate : 0;
+          const amountReleasedApproved = payout?.amountReleasedApproved ?? 0;
+          const hoursCollected = rows.reduce((s, r) => s + (r.hoursCollected || 0), 0);
+          const vendorRemaining = vendorRate * hoursCollected - (payout?.amountReleased ?? 0);
+          const total = amountOfHours - amountReleasedApproved - rejectedDeduction;
+          const grandTotal = total + vendorRemaining;
+          return { u, approvedHours, amountOfHours, rejectedHours, subtractRejected, amountReleasedApproved, total, grandTotal };
+        });
+        const totals = approvedRows.reduce((acc, r) => ({
+          approvedHours: acc.approvedHours + r.approvedHours,
+          amountOfHours: acc.amountOfHours + r.amountOfHours,
+          rejectedHours: acc.rejectedHours + r.rejectedHours,
+          amountReleasedApproved: acc.amountReleasedApproved + r.amountReleasedApproved,
+          total: acc.total + r.total,
+          grandTotal: acc.grandTotal + r.grandTotal,
+        }), { approvedHours: 0, amountOfHours: 0, rejectedHours: 0, amountReleasedApproved: 0, total: 0, grandTotal: 0 });
+        return (
+          <>
+            <div className="flex items-center gap-2 flex-wrap">
+              <label className="text-[11px] text-slate-500">Easy rate <input type="number" step="0.01" value={easyRateDraft} onChange={e => setEasyRateDraft(e.target.value)} onBlur={commitRates} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
+              <label className="text-[11px] text-slate-500">Medium rate <input type="number" step="0.01" value={mediumRateDraft} onChange={e => setMediumRateDraft(e.target.value)} onBlur={commitRates} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
+              <label className="text-[11px] text-slate-500">Hard rate <input type="number" step="0.01" value={hardRateDraft} onChange={e => setHardRateDraft(e.target.value)} onBlur={commitRates} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
+            </div>
+            <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead className="bg-slate-50 text-slate-500 text-left">
+                  <tr>
+                    <th className="px-3 py-2 font-semibold">SN</th>
+                    <th className="px-3 py-2 font-semibold">Name</th>
+                    <th className="px-3 py-2 font-semibold">Approved Hours</th>
+                    <th className="px-3 py-2 font-semibold">Amount (of Hours)</th>
+                    <th className="px-3 py-2 font-semibold">Rejected Hours</th>
+                    <th className="px-3 py-2 font-semibold">Subtract?</th>
+                    <th className="px-3 py-2 font-semibold">Amount Released (Salary)</th>
+                    <th className="px-3 py-2 font-semibold">Total</th>
+                    <th className="px-3 py-2 font-semibold">Grand Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {approvedRows.map((r, i) => (
+                    <tr key={r.u.id}>
                       <td className="px-3 py-1.5">{i + 1}</td>
-                      <td className="px-3 py-1.5 font-semibold text-slate-800">{u.name}</td>
-                      <td className="px-3 py-1.5 font-semibold">{approvedHours.toFixed(1)}</td>
-                      <td className="px-3 py-1.5 font-semibold text-blue-600">{amountOfHours.toFixed(2)}</td>
-                      <td className="px-3 py-1.5 font-semibold text-red-600">{rejectedHours.toFixed(1)}</td>
+                      <td className="px-3 py-1.5 font-semibold text-slate-800">{r.u.name}</td>
+                      <td className="px-3 py-1.5 font-semibold">{r.approvedHours.toFixed(1)}</td>
+                      <td className="px-3 py-1.5 font-semibold text-blue-600">{r.amountOfHours.toFixed(2)}</td>
+                      <td className="px-3 py-1.5 font-semibold text-red-600">{r.rejectedHours.toFixed(1)}</td>
                       <td className="px-3 py-1.5 text-center">
-                        <input type="checkbox" checked={subtractRejected} onChange={() => onSavePayout(u.id, { subtractRejected: !subtractRejected })} />
+                        <input type="checkbox" checked={r.subtractRejected} onChange={() => onSavePayout(r.u.id, { subtractRejected: !r.subtractRejected })} />
                       </td>
                       <td className="px-3 py-1.5">
-                        <RateInput value={amountReleasedApproved} onCommit={v => onSavePayout(u.id, { amountReleasedApproved: v })} />
+                        <RateInput value={r.amountReleasedApproved} onCommit={v => onSavePayout(r.u.id, { amountReleasedApproved: v })} />
                       </td>
-                      <td className="px-3 py-1.5 font-semibold text-emerald-600">{total.toFixed(2)}</td>
-                      <td className="px-3 py-1.5 font-semibold text-indigo-600">{grandTotal.toFixed(2)}</td>
+                      <td className="px-3 py-1.5 font-semibold text-emerald-600">{r.total.toFixed(2)}</td>
+                      <td className="px-3 py-1.5 font-semibold text-indigo-600">{r.grandTotal.toFixed(2)}</td>
                     </tr>
-                  );
-                })}
-                {!workers.length && <tr><td colSpan={9} className="px-3 py-10 text-center text-slate-400">No workers yet.</td></tr>}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
+                  ))}
+                  {!approvedRows.length && <tr><td colSpan={9} className="px-3 py-10 text-center text-slate-400">No workers yet.</td></tr>}
+                  {!!approvedRows.length && (
+                    <tr className="bg-slate-50 font-bold">
+                      <td className="px-3 py-2" colSpan={2}>Total</td>
+                      <td className="px-3 py-2">{totals.approvedHours.toFixed(1)}</td>
+                      <td className="px-3 py-2 text-blue-700">{totals.amountOfHours.toFixed(2)}</td>
+                      <td className="px-3 py-2 text-red-700">{totals.rejectedHours.toFixed(1)}</td>
+                      <td className="px-3 py-2"></td>
+                      <td className="px-3 py-2">{totals.amountReleasedApproved.toFixed(2)}</td>
+                      <td className="px-3 py-2 text-emerald-700">{totals.total.toFixed(2)}</td>
+                      <td className="px-3 py-2 text-indigo-700">{totals.grandTotal.toFixed(2)}</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </>
+        );
+      })()}
     </div>
   );
 };
