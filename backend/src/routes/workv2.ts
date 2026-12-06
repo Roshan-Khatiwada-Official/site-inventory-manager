@@ -137,6 +137,20 @@ workV2Router.delete('/hours-report', async (_req, res) => {
   }
 });
 
+// Remove one stray Hours Report row (e.g. a leftover from a corrected
+// backfill) without touching InventoryLog or any other row.
+workV2Router.delete('/hours-report/:id', async (req, res) => {
+  try {
+    const existing = await prisma.hoursReportRow.findUnique({ where: { id: req.params.id } });
+    if (!existing) return res.status(404).json({ ok: false, error: 'Row not found.' });
+    await prisma.hoursReportRow.delete({ where: { id: req.params.id } });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('DELETE /api/v2/hours-report/:id failed:', err);
+    res.status(500).json({ ok: false, error: 'Could not delete that row.' });
+  }
+});
+
 workV2Router.get('/hours-report', async (req, res) => {
   try {
     const personId = req.query.personId as string | undefined;
