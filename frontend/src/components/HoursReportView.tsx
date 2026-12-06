@@ -54,7 +54,7 @@ function NumberCell({ value, onSave }: { value?: number; onSave: (v: number | nu
   if (!editing) {
     return (
       <button onClick={() => { setDraft(value !== undefined ? String(value) : ''); setEditing(true); }}
-        className="w-full text-left px-1.5 py-1 rounded hover:bg-slate-100 text-xs">
+        className="w-full text-left px-1.5 py-1 rounded border border-slate-300 hover:bg-slate-100 text-xs">
         {value !== undefined ? value.toFixed(2) : <span className="text-slate-300">—</span>}
       </button>
     );
@@ -65,7 +65,7 @@ function NumberCell({ value, onSave }: { value?: number; onSave: (v: number | nu
     if (n === null || !Number.isNaN(n)) onSave(n);
   };
   return (
-    <input autoFocus type="number" step="0.1" value={draft} onChange={e => setDraft(e.target.value)}
+    <input autoFocus type="text" inputMode="decimal" value={draft} onChange={e => setDraft(e.target.value)}
       onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') setEditing(false); }}
       className="w-20 px-1.5 py-1 border border-blue-400 rounded text-xs focus:outline-none" />
   );
