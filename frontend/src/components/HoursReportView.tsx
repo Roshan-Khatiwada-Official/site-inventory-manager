@@ -67,7 +67,7 @@ function NumberCell({ value, onSave }: { value?: number; onSave: (v: number | nu
   return (
     <input autoFocus type="text" inputMode="decimal" value={draft} onChange={e => setDraft(e.target.value)}
       onBlur={commit} onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') setEditing(false); }}
-      className="w-20 px-1.5 py-1 border border-blue-400 rounded text-xs focus:outline-none" />
+      className="w-full px-1.5 py-1 border border-blue-400 rounded text-xs focus:outline-none" />
   );
 }
 
