@@ -40,7 +40,7 @@ export const PaymentsReportView: React.FC<PaymentsReportViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [approvedRates.updatedAt]);
 
-  const workers = users.filter(u => CAN_COLLECT.includes(u.role));
+  const workers = users.filter(u => CAN_COLLECT.includes(u.role) && u.status !== 'Suspended');
   const vendorRate = Number(vendorRateDraft) || 0;
   const easyRate = Number(easyRateDraft) || 0;
   const mediumRate = Number(mediumRateDraft) || 0;
