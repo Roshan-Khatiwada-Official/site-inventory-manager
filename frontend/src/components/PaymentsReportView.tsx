@@ -158,9 +158,15 @@ export const PaymentsReportView: React.FC<PaymentsReportViewProps> = ({
           }, 0);
           const subtractRejected = payout?.subtractRejected ?? false;
           const rejectedDeduction = subtractRejected ? rejectedHours * vendorRate : 0;
-          const easyCompanyRejected = easySum * (1 - easyAcceptPct / 100);
-          const mediumCompanyRejected = mediumSum * (1 - mediumAcceptPct / 100);
-          const hardCompanyRejected = hardSum * (1 - hardAcceptPct / 100);
+          // Each tier's accept % is a share of that row's QC'd (hoursRaw) total,
+          // not of the tier's own hours — e.g. "Medium accept 25%" on a row
+          // with 100 QC'd hours means up to 25 Medium hours are accepted; any
+          // Medium hours entered beyond that are company-rejected. Nonlinear
+          // (the max(0, ...) floor), so this must be summed per row, not from
+          // the easySum/mediumSum/hardSum totals.
+          const easyCompanyRejected = rows.reduce((s, r) => s + Math.max(0, (r.hoursEasy || 0) - (r.hoursRaw || 0) * (easyAcceptPct / 100)), 0);
+          const mediumCompanyRejected = rows.reduce((s, r) => s + Math.max(0, (r.hoursMedium || 0) - (r.hoursRaw || 0) * (mediumAcceptPct / 100)), 0);
+          const hardCompanyRejected = rows.reduce((s, r) => s + Math.max(0, (r.hoursHard || 0) - (r.hoursRaw || 0) * (hardAcceptPct / 100)), 0);
           const companyRejectedHours = easyCompanyRejected + mediumCompanyRejected + hardCompanyRejected;
           const subtractCompanyRejected = payout?.subtractCompanyRejected ?? false;
           const companyRejectedDeduction = subtractCompanyRejected

@@ -158,9 +158,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const hardAcceptPct = Number(hardRejectDraft) || 0;
   const approvedHoursInRange = easySum + mediumSum + hardSum;
   const amountOfHours = easySum * easyRate + mediumSum * mediumRate + hardSum * hardRate;
-  const easyCompanyRejected = easySum * (1 - easyAcceptPct / 100);
-  const mediumCompanyRejected = mediumSum * (1 - mediumAcceptPct / 100);
-  const hardCompanyRejected = hardSum * (1 - hardAcceptPct / 100);
+  // Each tier's accept % is a share of that row's QC'd (hoursRaw) total, not
+  // of the tier's own hours, and the floor at 0 makes this nonlinear — so it
+  // must be summed per row rather than from the easySum/mediumSum/hardSum
+  // totals above.
+  const easyCompanyRejected = payoutRows.reduce((s, r) => s + Math.max(0, (r.hoursEasy || 0) - (r.hoursRaw || 0) * (easyAcceptPct / 100)), 0);
+  const mediumCompanyRejected = payoutRows.reduce((s, r) => s + Math.max(0, (r.hoursMedium || 0) - (r.hoursRaw || 0) * (mediumAcceptPct / 100)), 0);
+  const hardCompanyRejected = payoutRows.reduce((s, r) => s + Math.max(0, (r.hoursHard || 0) - (r.hoursRaw || 0) * (hardAcceptPct / 100)), 0);
   const companyRejectedHoursInRange = easyCompanyRejected + mediumCompanyRejected + hardCompanyRejected;
   const amountReleasedApproved = Number(releasedApprovedDraft) || 0;
   const rejectedDeduction = subtractRejected ? rejectedHoursInRange * rate : 0;
