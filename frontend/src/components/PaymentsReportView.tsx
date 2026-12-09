@@ -151,7 +151,6 @@ export const PaymentsReportView: React.FC<PaymentsReportViewProps> = ({
           const mediumSum = rows.reduce((s, r) => s + (r.hoursMedium || 0), 0);
           const hardSum = rows.reduce((s, r) => s + (r.hoursHard || 0), 0);
           const approvedHours = easySum + mediumSum + hardSum;
-          const amountOfHours = easySum * easyRate + mediumSum * mediumRate + hardSum * hardRate;
           const rejectedHours = rows.reduce((s, r) => {
             const approved = r.hoursApproved || 0;
             return s + (r.hoursRaw !== undefined ? Math.max(0, r.hoursRaw - approved) : 0);
@@ -170,6 +169,14 @@ export const PaymentsReportView: React.FC<PaymentsReportViewProps> = ({
           const companyRejectedHours = easyCompanyRejected + mediumCompanyRejected + hardCompanyRejected;
           const subtractCompanyRejected = payout?.subtractCompanyRejected ?? false;
           const companyRejectedDeduction = subtractCompanyRejected ? companyRejectedHours * vendorRate : 0;
+          // When subtracting % Wise Rejected, those hours shouldn't also earn
+          // tier-rate pay — otherwise they'd be paid at the tier rate AND
+          // docked at the vendor rate. So they're excluded from Amount (of
+          // Hours) entirely in that case, leaving the vendor-rate deduction
+          // as the only penalty.
+          const amountOfHours = subtractCompanyRejected
+            ? (easySum - easyCompanyRejected) * easyRate + (mediumSum - mediumCompanyRejected) * mediumRate + (hardSum - hardCompanyRejected) * hardRate
+            : easySum * easyRate + mediumSum * mediumRate + hardSum * hardRate;
           const amountReleasedApproved = payout?.amountReleasedApproved ?? 0;
           const hoursCollected = rows.reduce((s, r) => s + (r.hoursCollected || 0), 0);
           const vendorRemaining = vendorRate * hoursCollected - (payout?.amountReleased ?? 0);

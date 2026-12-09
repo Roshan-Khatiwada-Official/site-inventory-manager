@@ -157,7 +157,6 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const mediumAcceptPct = Number(mediumRejectDraft) || 0;
   const hardAcceptPct = Number(hardRejectDraft) || 0;
   const approvedHoursInRange = easySum + mediumSum + hardSum;
-  const amountOfHours = easySum * easyRate + mediumSum * mediumRate + hardSum * hardRate;
   // Each tier's accept % is a share of that row's QC'd (hoursRaw) total, not
   // of the tier's own hours, and the floor at 0 makes this nonlinear — so it
   // must be summed per row rather than from the easySum/mediumSum/hardSum
@@ -166,6 +165,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const mediumCompanyRejected = payoutRows.reduce((s, r) => s + Math.max(0, (r.hoursMedium || 0) - (r.hoursRaw || 0) * (mediumAcceptPct / 100)), 0);
   const hardCompanyRejected = payoutRows.reduce((s, r) => s + Math.max(0, (r.hoursHard || 0) - (r.hoursRaw || 0) * (hardAcceptPct / 100)), 0);
   const companyRejectedHoursInRange = easyCompanyRejected + mediumCompanyRejected + hardCompanyRejected;
+  // When subtracting % Wise Rejected, those hours shouldn't also earn
+  // tier-rate pay — otherwise they'd be paid at the tier rate AND docked at
+  // the vendor rate. So they're excluded from Amount (of Hours) entirely in
+  // that case, leaving the vendor-rate deduction as the only penalty.
+  const amountOfHours = subtractCompanyRejected
+    ? (easySum - easyCompanyRejected) * easyRate + (mediumSum - mediumCompanyRejected) * mediumRate + (hardSum - hardCompanyRejected) * hardRate
+    : easySum * easyRate + mediumSum * mediumRate + hardSum * hardRate;
   const amountReleasedApproved = Number(releasedApprovedDraft) || 0;
   const rejectedDeduction = subtractRejected ? rejectedHoursInRange * rate : 0;
   const companyRejectedDeduction = subtractCompanyRejected ? companyRejectedHoursInRange * rate : 0;
