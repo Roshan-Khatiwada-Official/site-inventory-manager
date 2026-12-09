@@ -157,5 +157,5 @@ export const savePayout = (personId: string, changes: { hourlyRate?: number; amo
   patch<{ payout: WorkerPayout }>(`/api/v2/payouts/${personId}`, changes);
 
 export const getApprovedRates = () => request<{ rates: ApprovedPayRates }>('/api/v2/approved-rates');
-export const saveApprovedRates = (changes: { vendorRate?: number; easyRate?: number; mediumRate?: number; hardRate?: number }) =>
+export const saveApprovedRates = (changes: { vendorRate?: number; easyRate?: number; mediumRate?: number; hardRate?: number; easyRejectPct?: number; mediumRejectPct?: number; hardRejectPct?: number }) =>
   patch<{ rates: ApprovedPayRates }>('/api/v2/approved-rates', changes);

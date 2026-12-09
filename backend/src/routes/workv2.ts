@@ -317,7 +317,7 @@ workV2Router.patch('/payouts/:personId', async (req, res) => {
 workV2Router.get('/approved-rates', async (_req, res) => {
   try {
     const row = await prisma.approvedPayRates.findUnique({ where: { id: 'global' } });
-    res.json({ ok: true, rates: row ? toApprovedPayRates(row) : { vendorRate: 0, easyRate: 0, mediumRate: 0, hardRate: 0, updatedAt: '' } });
+    res.json({ ok: true, rates: row ? toApprovedPayRates(row) : { vendorRate: 0, easyRate: 0, mediumRate: 0, hardRate: 0, easyRejectPct: 0, mediumRejectPct: 0, hardRejectPct: 0, updatedAt: '' } });
   } catch (err) {
     console.error('GET /api/v2/approved-rates failed:', err);
     res.status(500).json({ ok: false, error: 'Could not load the approved pay rates.' });
@@ -326,8 +326,9 @@ workV2Router.get('/approved-rates', async (_req, res) => {
 
 workV2Router.patch('/approved-rates', async (req, res) => {
   try {
-    const { vendorRate, easyRate, mediumRate, hardRate } = req.body as {
+    const { vendorRate, easyRate, mediumRate, hardRate, easyRejectPct, mediumRejectPct, hardRejectPct } = req.body as {
       vendorRate?: number; easyRate?: number; mediumRate?: number; hardRate?: number;
+      easyRejectPct?: number; mediumRejectPct?: number; hardRejectPct?: number;
     };
     const now = nowIso();
     const row = await prisma.approvedPayRates.upsert({
@@ -338,6 +339,9 @@ workV2Router.patch('/approved-rates', async (req, res) => {
         easyRate: easyRate || 0,
         mediumRate: mediumRate || 0,
         hardRate: hardRate || 0,
+        easyRejectPct: easyRejectPct || 0,
+        mediumRejectPct: mediumRejectPct || 0,
+        hardRejectPct: hardRejectPct || 0,
         updatedAt: now,
       },
       update: {
@@ -345,6 +349,9 @@ workV2Router.patch('/approved-rates', async (req, res) => {
         ...(easyRate !== undefined ? { easyRate } : {}),
         ...(mediumRate !== undefined ? { mediumRate } : {}),
         ...(hardRate !== undefined ? { hardRate } : {}),
+        ...(easyRejectPct !== undefined ? { easyRejectPct } : {}),
+        ...(mediumRejectPct !== undefined ? { mediumRejectPct } : {}),
+        ...(hardRejectPct !== undefined ? { hardRejectPct } : {}),
         updatedAt: now,
       },
     });

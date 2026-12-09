@@ -21,7 +21,7 @@ interface UserProfileModalProps {
   onSetKit: (collectorId: string, picks: KitPick[]) => void;
   onOpenKit: () => void;
   onSavePayout: (personId: string, changes: { hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number; subtractRejected?: boolean }) => void;
-  onSaveApprovedRates: (changes: { vendorRate?: number; easyRate?: number; mediumRate?: number; hardRate?: number }) => void;
+  onSaveApprovedRates: (changes: { vendorRate?: number; easyRate?: number; mediumRate?: number; hardRate?: number; easyRejectPct?: number; mediumRejectPct?: number; hardRejectPct?: number }) => void;
 }
 
 export const UserProfileModal: React.FC<UserProfileModalProps> = ({
@@ -50,6 +50,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const [easyRateDraft, setEasyRateDraft] = useState(String(approvedRates.easyRate ?? 0));
   const [mediumRateDraft, setMediumRateDraft] = useState(String(approvedRates.mediumRate ?? 0));
   const [hardRateDraft, setHardRateDraft] = useState(String(approvedRates.hardRate ?? 0));
+  const [easyRejectDraft, setEasyRejectDraft] = useState(String(approvedRates.easyRejectPct ?? 0));
+  const [mediumRejectDraft, setMediumRejectDraft] = useState(String(approvedRates.mediumRejectPct ?? 0));
+  const [hardRejectDraft, setHardRejectDraft] = useState(String(approvedRates.hardRejectPct ?? 0));
   useEffect(() => {
     setReleasedDraft(String(payout?.amountReleased ?? 0));
     setReleasedApprovedDraft(String(payout?.amountReleasedApproved ?? 0));
@@ -60,6 +63,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     setEasyRateDraft(String(approvedRates.easyRate ?? 0));
     setMediumRateDraft(String(approvedRates.mediumRate ?? 0));
     setHardRateDraft(String(approvedRates.hardRate ?? 0));
+    setEasyRejectDraft(String(approvedRates.easyRejectPct ?? 0));
+    setMediumRejectDraft(String(approvedRates.mediumRejectPct ?? 0));
+    setHardRejectDraft(String(approvedRates.hardRejectPct ?? 0));
     // Deliberately keyed on updatedAt, not the approvedRates object itself —
     // background polling returns a brand-new object every few seconds even
     // when nothing changed, which was wiping out whatever the admin was
@@ -145,15 +151,19 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const easyRate = Number(easyRateDraft) || 0;
   const mediumRate = Number(mediumRateDraft) || 0;
   const hardRate = Number(hardRateDraft) || 0;
+  const easyRejectPct = Number(easyRejectDraft) || 0;
+  const mediumRejectPct = Number(mediumRejectDraft) || 0;
+  const hardRejectPct = Number(hardRejectDraft) || 0;
   const approvedHoursInRange = easySum + mediumSum + hardSum;
   const amountOfHours = easySum * easyRate + mediumSum * mediumRate + hardSum * hardRate;
+  const companyRejectedHoursInRange = easySum * (easyRejectPct / 100) + mediumSum * (mediumRejectPct / 100) + hardSum * (hardRejectPct / 100);
   const amountReleasedApproved = Number(releasedApprovedDraft) || 0;
   const rejectedDeduction = subtractRejected ? rejectedHoursInRange * rate : 0;
   const approvedTotal = amountOfHours - amountReleasedApproved - rejectedDeduction;
   const grandTotal = approvedTotal + remaining;
   const saveApprovedPayout = () => {
     onSavePayout(user.id, { amountReleasedApproved });
-    onSaveApprovedRates({ easyRate, mediumRate, hardRate });
+    onSaveApprovedRates({ easyRate, mediumRate, hardRate, easyRejectPct, mediumRejectPct, hardRejectPct });
   };
 
   return (
@@ -379,6 +389,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                             Subtract rejected hours?
                           </label>
                         </div>
+                        <div className="flex items-center gap-2 flex-wrap mb-2">
+                          <label className="text-[11px] text-slate-500">Easy reject % <input type="number" step="0.1" value={easyRejectDraft} onChange={e => setEasyRejectDraft(e.target.value)} className="ml-1 w-16 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
+                          <label className="text-[11px] text-slate-500">Medium reject % <input type="number" step="0.1" value={mediumRejectDraft} onChange={e => setMediumRejectDraft(e.target.value)} className="ml-1 w-16 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
+                          <label className="text-[11px] text-slate-500">Hard reject % <input type="number" step="0.1" value={hardRejectDraft} onChange={e => setHardRejectDraft(e.target.value)} className="ml-1 w-16 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
+                        </div>
                         <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
                           <table className="w-full text-xs">
                             <thead className="bg-slate-50 text-slate-500 text-left">
@@ -387,6 +402,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                 <th className="px-3 py-2 font-semibold">Amount (of Hours)</th>
                                 <th className="px-3 py-2 font-semibold">Amount to be Released</th>
                                 <th className="px-3 py-2 font-semibold">Rejected Hours</th>
+                                <th className="px-3 py-2 font-semibold">% Wise Rejected</th>
                                 <th className="px-3 py-2 font-semibold">Amount Released (Salary)</th>
                                 <th className="px-3 py-2 font-semibold">Total</th>
                                 <th className="px-3 py-2 font-semibold">Grand Total</th>
@@ -398,6 +414,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                                 <td className="px-3 py-2 font-semibold text-slate-800">{approvedHoursInRange.toFixed(1)}</td>
                                 <td className="px-3 py-2 font-semibold text-blue-600">{amountOfHours.toFixed(2)}</td>
                                 <td className="px-3 py-2 font-semibold text-red-600">{rejectedHoursInRange.toFixed(1)}{subtractRejected ? <span className="text-slate-400 font-normal"> (−{rejectedDeduction.toFixed(2)})</span> : null}</td>
+                                <td className="px-3 py-2 font-semibold text-orange-600">{companyRejectedHoursInRange.toFixed(1)}</td>
                                 <td className="px-3 py-2">
                                   <input type="text" inputMode="decimal" value={releasedApprovedDraft} onChange={e => setReleasedApprovedDraft(e.target.value)}
                                     onBlur={() => setReleasedApprovedDraft(String(resolveAmountExpression(payout?.amountReleasedApproved ?? 0, releasedApprovedDraft)))}
