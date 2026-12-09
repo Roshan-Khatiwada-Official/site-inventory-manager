@@ -252,9 +252,9 @@ export interface ApprovedPayRates {
   easyRate: number;
   mediumRate: number;
   hardRate: number;
-  easyRejectPct: number;
-  mediumRejectPct: number;
-  hardRejectPct: number;
+  easyAcceptPct: number;
+  mediumAcceptPct: number;
+  hardAcceptPct: number;
   updatedAt: string;
 }
 

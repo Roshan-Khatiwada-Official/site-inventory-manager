@@ -241,10 +241,10 @@ export function toWorkerPayout(p: DbWorkerPayout): WorkerPayout {
   };
 }
 
-export function toApprovedPayRates(r: { vendorRate: number; easyRate: number; mediumRate: number; hardRate: number; easyRejectPct: number; mediumRejectPct: number; hardRejectPct: number; updatedAt: string }): ApprovedPayRates {
+export function toApprovedPayRates(r: { vendorRate: number; easyRate: number; mediumRate: number; hardRate: number; easyAcceptPct: number; mediumAcceptPct: number; hardAcceptPct: number; updatedAt: string }): ApprovedPayRates {
   return {
     vendorRate: r.vendorRate, easyRate: r.easyRate, mediumRate: r.mediumRate, hardRate: r.hardRate,
-    easyRejectPct: r.easyRejectPct, mediumRejectPct: r.mediumRejectPct, hardRejectPct: r.hardRejectPct,
+    easyAcceptPct: r.easyAcceptPct, mediumAcceptPct: r.mediumAcceptPct, hardAcceptPct: r.hardAcceptPct,
     updatedAt: r.updatedAt,
   };
 }

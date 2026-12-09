@@ -8,7 +8,7 @@ interface PaymentsReportViewProps {
   payouts: WorkerPayout[];
   approvedRates: ApprovedPayRates;
   onSavePayout: (personId: string, changes: { hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number; subtractRejected?: boolean }) => void;
-  onSaveApprovedRates: (changes: { vendorRate?: number; easyRate?: number; mediumRate?: number; hardRate?: number; easyRejectPct?: number; mediumRejectPct?: number; hardRejectPct?: number }) => void;
+  onSaveApprovedRates: (changes: { vendorRate?: number; easyRate?: number; mediumRate?: number; hardRate?: number; easyAcceptPct?: number; mediumAcceptPct?: number; hardAcceptPct?: number }) => void;
 }
 
 function RateInput({ value, onCommit }: { value: number; onCommit: (v: number) => void }) {
@@ -32,17 +32,17 @@ export const PaymentsReportView: React.FC<PaymentsReportViewProps> = ({
   const [easyRateDraft, setEasyRateDraft] = useState(String(approvedRates.easyRate ?? 0));
   const [mediumRateDraft, setMediumRateDraft] = useState(String(approvedRates.mediumRate ?? 0));
   const [hardRateDraft, setHardRateDraft] = useState(String(approvedRates.hardRate ?? 0));
-  const [easyRejectDraft, setEasyRejectDraft] = useState(String(approvedRates.easyRejectPct ?? 0));
-  const [mediumRejectDraft, setMediumRejectDraft] = useState(String(approvedRates.mediumRejectPct ?? 0));
-  const [hardRejectDraft, setHardRejectDraft] = useState(String(approvedRates.hardRejectPct ?? 0));
+  const [easyRejectDraft, setEasyRejectDraft] = useState(String(approvedRates.easyAcceptPct ?? 0));
+  const [mediumRejectDraft, setMediumRejectDraft] = useState(String(approvedRates.mediumAcceptPct ?? 0));
+  const [hardRejectDraft, setHardRejectDraft] = useState(String(approvedRates.hardAcceptPct ?? 0));
   useEffect(() => {
     setVendorRateDraft(String(approvedRates.vendorRate ?? 0));
     setEasyRateDraft(String(approvedRates.easyRate ?? 0));
     setMediumRateDraft(String(approvedRates.mediumRate ?? 0));
     setHardRateDraft(String(approvedRates.hardRate ?? 0));
-    setEasyRejectDraft(String(approvedRates.easyRejectPct ?? 0));
-    setMediumRejectDraft(String(approvedRates.mediumRejectPct ?? 0));
-    setHardRejectDraft(String(approvedRates.hardRejectPct ?? 0));
+    setEasyRejectDraft(String(approvedRates.easyAcceptPct ?? 0));
+    setMediumRejectDraft(String(approvedRates.mediumAcceptPct ?? 0));
+    setHardRejectDraft(String(approvedRates.hardAcceptPct ?? 0));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [approvedRates.updatedAt]);
 
@@ -51,12 +51,12 @@ export const PaymentsReportView: React.FC<PaymentsReportViewProps> = ({
   const easyRate = Number(easyRateDraft) || 0;
   const mediumRate = Number(mediumRateDraft) || 0;
   const hardRate = Number(hardRateDraft) || 0;
-  const easyRejectPct = Number(easyRejectDraft) || 0;
-  const mediumRejectPct = Number(mediumRejectDraft) || 0;
-  const hardRejectPct = Number(hardRejectDraft) || 0;
+  const easyAcceptPct = Number(easyRejectDraft) || 0;
+  const mediumAcceptPct = Number(mediumRejectDraft) || 0;
+  const hardAcceptPct = Number(hardRejectDraft) || 0;
   const commitVendorRate = () => onSaveApprovedRates({ vendorRate });
   const commitRates = () => onSaveApprovedRates({ easyRate, mediumRate, hardRate });
-  const commitRejectPcts = () => onSaveApprovedRates({ easyRejectPct, mediumRejectPct, hardRejectPct });
+  const commitRejectPcts = () => onSaveApprovedRates({ easyAcceptPct, mediumAcceptPct, hardAcceptPct });
 
   const rowsFor = (personId: string) =>
     hoursReportRows.filter(r => r.personId === personId && (!from || r.date >= from) && (!to || r.date <= to));
@@ -158,7 +158,7 @@ export const PaymentsReportView: React.FC<PaymentsReportViewProps> = ({
           }, 0);
           const subtractRejected = payout?.subtractRejected ?? false;
           const rejectedDeduction = subtractRejected ? rejectedHours * vendorRate : 0;
-          const companyRejectedHours = easySum * (easyRejectPct / 100) + mediumSum * (mediumRejectPct / 100) + hardSum * (hardRejectPct / 100);
+          const companyRejectedHours = easySum * (1 - easyAcceptPct / 100) + mediumSum * (1 - mediumAcceptPct / 100) + hardSum * (1 - hardAcceptPct / 100);
           const amountReleasedApproved = payout?.amountReleasedApproved ?? 0;
           const hoursCollected = rows.reduce((s, r) => s + (r.hoursCollected || 0), 0);
           const vendorRemaining = vendorRate * hoursCollected - (payout?.amountReleased ?? 0);
@@ -183,10 +183,10 @@ export const PaymentsReportView: React.FC<PaymentsReportViewProps> = ({
               <label className="text-[11px] text-slate-500">Hard rate <input type="number" step="0.01" value={hardRateDraft} onChange={e => setHardRateDraft(e.target.value)} onBlur={commitRates} className="ml-1 w-20 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
-              <label className="text-[11px] text-slate-500">Easy reject % <input type="number" step="0.1" value={easyRejectDraft} onChange={e => setEasyRejectDraft(e.target.value)} onBlur={commitRejectPcts} className="ml-1 w-16 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
-              <label className="text-[11px] text-slate-500">Medium reject % <input type="number" step="0.1" value={mediumRejectDraft} onChange={e => setMediumRejectDraft(e.target.value)} onBlur={commitRejectPcts} className="ml-1 w-16 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
-              <label className="text-[11px] text-slate-500">Hard reject % <input type="number" step="0.1" value={hardRejectDraft} onChange={e => setHardRejectDraft(e.target.value)} onBlur={commitRejectPcts} className="ml-1 w-16 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
-              <span className="text-[11px] text-slate-400">(company-side rejection %, applied to each worker's approved hours)</span>
+              <label className="text-[11px] text-slate-500">Easy accept % <input type="number" step="0.1" value={easyRejectDraft} onChange={e => setEasyRejectDraft(e.target.value)} onBlur={commitRejectPcts} className="ml-1 w-16 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
+              <label className="text-[11px] text-slate-500">Medium accept % <input type="number" step="0.1" value={mediumRejectDraft} onChange={e => setMediumRejectDraft(e.target.value)} onBlur={commitRejectPcts} className="ml-1 w-16 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
+              <label className="text-[11px] text-slate-500">Hard accept % <input type="number" step="0.1" value={hardRejectDraft} onChange={e => setHardRejectDraft(e.target.value)} onBlur={commitRejectPcts} className="ml-1 w-16 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
+              <span className="text-[11px] text-slate-400">(company-side acceptance %, the rest counts as "% Wise Rejected")</span>
             </div>
             <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
               <table className="w-full text-xs">

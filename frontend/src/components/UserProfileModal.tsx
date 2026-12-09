@@ -21,7 +21,7 @@ interface UserProfileModalProps {
   onSetKit: (collectorId: string, picks: KitPick[]) => void;
   onOpenKit: () => void;
   onSavePayout: (personId: string, changes: { hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number; subtractRejected?: boolean }) => void;
-  onSaveApprovedRates: (changes: { vendorRate?: number; easyRate?: number; mediumRate?: number; hardRate?: number; easyRejectPct?: number; mediumRejectPct?: number; hardRejectPct?: number }) => void;
+  onSaveApprovedRates: (changes: { vendorRate?: number; easyRate?: number; mediumRate?: number; hardRate?: number; easyAcceptPct?: number; mediumAcceptPct?: number; hardAcceptPct?: number }) => void;
 }
 
 export const UserProfileModal: React.FC<UserProfileModalProps> = ({
@@ -50,9 +50,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const [easyRateDraft, setEasyRateDraft] = useState(String(approvedRates.easyRate ?? 0));
   const [mediumRateDraft, setMediumRateDraft] = useState(String(approvedRates.mediumRate ?? 0));
   const [hardRateDraft, setHardRateDraft] = useState(String(approvedRates.hardRate ?? 0));
-  const [easyRejectDraft, setEasyRejectDraft] = useState(String(approvedRates.easyRejectPct ?? 0));
-  const [mediumRejectDraft, setMediumRejectDraft] = useState(String(approvedRates.mediumRejectPct ?? 0));
-  const [hardRejectDraft, setHardRejectDraft] = useState(String(approvedRates.hardRejectPct ?? 0));
+  const [easyRejectDraft, setEasyRejectDraft] = useState(String(approvedRates.easyAcceptPct ?? 0));
+  const [mediumRejectDraft, setMediumRejectDraft] = useState(String(approvedRates.mediumAcceptPct ?? 0));
+  const [hardRejectDraft, setHardRejectDraft] = useState(String(approvedRates.hardAcceptPct ?? 0));
   useEffect(() => {
     setReleasedDraft(String(payout?.amountReleased ?? 0));
     setReleasedApprovedDraft(String(payout?.amountReleasedApproved ?? 0));
@@ -63,9 +63,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     setEasyRateDraft(String(approvedRates.easyRate ?? 0));
     setMediumRateDraft(String(approvedRates.mediumRate ?? 0));
     setHardRateDraft(String(approvedRates.hardRate ?? 0));
-    setEasyRejectDraft(String(approvedRates.easyRejectPct ?? 0));
-    setMediumRejectDraft(String(approvedRates.mediumRejectPct ?? 0));
-    setHardRejectDraft(String(approvedRates.hardRejectPct ?? 0));
+    setEasyRejectDraft(String(approvedRates.easyAcceptPct ?? 0));
+    setMediumRejectDraft(String(approvedRates.mediumAcceptPct ?? 0));
+    setHardRejectDraft(String(approvedRates.hardAcceptPct ?? 0));
     // Deliberately keyed on updatedAt, not the approvedRates object itself —
     // background polling returns a brand-new object every few seconds even
     // when nothing changed, which was wiping out whatever the admin was
@@ -151,19 +151,19 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const easyRate = Number(easyRateDraft) || 0;
   const mediumRate = Number(mediumRateDraft) || 0;
   const hardRate = Number(hardRateDraft) || 0;
-  const easyRejectPct = Number(easyRejectDraft) || 0;
-  const mediumRejectPct = Number(mediumRejectDraft) || 0;
-  const hardRejectPct = Number(hardRejectDraft) || 0;
+  const easyAcceptPct = Number(easyRejectDraft) || 0;
+  const mediumAcceptPct = Number(mediumRejectDraft) || 0;
+  const hardAcceptPct = Number(hardRejectDraft) || 0;
   const approvedHoursInRange = easySum + mediumSum + hardSum;
   const amountOfHours = easySum * easyRate + mediumSum * mediumRate + hardSum * hardRate;
-  const companyRejectedHoursInRange = easySum * (easyRejectPct / 100) + mediumSum * (mediumRejectPct / 100) + hardSum * (hardRejectPct / 100);
+  const companyRejectedHoursInRange = easySum * (1 - easyAcceptPct / 100) + mediumSum * (1 - mediumAcceptPct / 100) + hardSum * (1 - hardAcceptPct / 100);
   const amountReleasedApproved = Number(releasedApprovedDraft) || 0;
   const rejectedDeduction = subtractRejected ? rejectedHoursInRange * rate : 0;
   const approvedTotal = amountOfHours - amountReleasedApproved - rejectedDeduction;
   const grandTotal = approvedTotal + remaining;
   const saveApprovedPayout = () => {
     onSavePayout(user.id, { amountReleasedApproved });
-    onSaveApprovedRates({ easyRate, mediumRate, hardRate, easyRejectPct, mediumRejectPct, hardRejectPct });
+    onSaveApprovedRates({ easyRate, mediumRate, hardRate, easyAcceptPct, mediumAcceptPct, hardAcceptPct });
   };
 
   return (
@@ -390,9 +390,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                           </label>
                         </div>
                         <div className="flex items-center gap-2 flex-wrap mb-2">
-                          <label className="text-[11px] text-slate-500">Easy reject % <input type="number" step="0.1" value={easyRejectDraft} onChange={e => setEasyRejectDraft(e.target.value)} className="ml-1 w-16 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
-                          <label className="text-[11px] text-slate-500">Medium reject % <input type="number" step="0.1" value={mediumRejectDraft} onChange={e => setMediumRejectDraft(e.target.value)} className="ml-1 w-16 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
-                          <label className="text-[11px] text-slate-500">Hard reject % <input type="number" step="0.1" value={hardRejectDraft} onChange={e => setHardRejectDraft(e.target.value)} className="ml-1 w-16 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
+                          <label className="text-[11px] text-slate-500">Easy accept % <input type="number" step="0.1" value={easyRejectDraft} onChange={e => setEasyRejectDraft(e.target.value)} className="ml-1 w-16 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
+                          <label className="text-[11px] text-slate-500">Medium accept % <input type="number" step="0.1" value={mediumRejectDraft} onChange={e => setMediumRejectDraft(e.target.value)} className="ml-1 w-16 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
+                          <label className="text-[11px] text-slate-500">Hard accept % <input type="number" step="0.1" value={hardRejectDraft} onChange={e => setHardRejectDraft(e.target.value)} className="ml-1 w-16 px-2 py-1 border border-slate-300 rounded-md text-[11px]" /></label>
                         </div>
                         <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
                           <table className="w-full text-xs">

@@ -354,14 +354,14 @@ model ApprovedPayRates {
   easyRate   Float  @default(0)
   mediumRate Float  @default(0)
   hardRate   Float  @default(0)
-  // Company-side rejection percentage per difficulty tier (0-100), applied
-  // against each worker's approved Easy/Medium/Hard hours to estimate how
-  // much of that approved work the company itself ends up rejecting — a
-  // separate notion from HoursReportRow's rejectedHours (which is the buyer
-  // rejecting raw-QC'd footage before it's even broken into tiers).
-  easyRejectPct   Float @default(0)
-  mediumRejectPct Float @default(0)
-  hardRejectPct   Float @default(0)
+  // Company-side acceptance percentage per difficulty tier (0-100); the
+  // remainder (100 - this) of each worker's approved Easy/Medium/Hard hours
+  // is shown as "% Wise Rejected" — a separate notion from HoursReportRow's
+  // rejectedHours (which is the buyer rejecting raw-QC'd footage before
+  // it's even broken into tiers).
+  easyAcceptPct   Float @default(0)
+  mediumAcceptPct Float @default(0)
+  hardAcceptPct   Float @default(0)
   updatedAt  String
 
   @@map("approved_pay_rates")
