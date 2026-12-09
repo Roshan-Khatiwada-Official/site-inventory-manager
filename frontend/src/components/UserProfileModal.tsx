@@ -168,9 +168,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const companyRejectedHoursInRange = easyCompanyRejected + mediumCompanyRejected + hardCompanyRejected;
   const amountReleasedApproved = Number(releasedApprovedDraft) || 0;
   const rejectedDeduction = subtractRejected ? rejectedHoursInRange * rate : 0;
-  const companyRejectedDeduction = subtractCompanyRejected
-    ? easyCompanyRejected * easyRate + mediumCompanyRejected * mediumRate + hardCompanyRejected * hardRate
-    : 0;
+  const companyRejectedDeduction = subtractCompanyRejected ? companyRejectedHoursInRange * rate : 0;
   const approvedTotal = amountOfHours - amountReleasedApproved - rejectedDeduction - companyRejectedDeduction;
   const grandTotal = approvedTotal + remaining;
   const saveApprovedPayout = () => {

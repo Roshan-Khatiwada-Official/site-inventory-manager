@@ -169,9 +169,7 @@ export const PaymentsReportView: React.FC<PaymentsReportViewProps> = ({
           const hardCompanyRejected = rows.reduce((s, r) => s + Math.max(0, (r.hoursHard || 0) - (r.hoursRaw || 0) * (hardAcceptPct / 100)), 0);
           const companyRejectedHours = easyCompanyRejected + mediumCompanyRejected + hardCompanyRejected;
           const subtractCompanyRejected = payout?.subtractCompanyRejected ?? false;
-          const companyRejectedDeduction = subtractCompanyRejected
-            ? easyCompanyRejected * easyRate + mediumCompanyRejected * mediumRate + hardCompanyRejected * hardRate
-            : 0;
+          const companyRejectedDeduction = subtractCompanyRejected ? companyRejectedHours * vendorRate : 0;
           const amountReleasedApproved = payout?.amountReleasedApproved ?? 0;
           const hoursCollected = rows.reduce((s, r) => s + (r.hoursCollected || 0), 0);
           const vendorRemaining = vendorRate * hoursCollected - (payout?.amountReleased ?? 0);
