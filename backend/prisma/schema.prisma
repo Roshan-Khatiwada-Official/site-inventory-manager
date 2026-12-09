@@ -340,6 +340,12 @@ model WorkerPayout {
   // this worker's Pay-for-Approved total — shared between the profile popup
   // and the all-workers Payments Report so both reflect the same choice.
   subtractRejected Boolean @default(false)
+  // Whether % Wise Rejected (the company-side reject share of approved
+  // Easy/Medium/Hard hours, each at its own rate) should also be deducted
+  // from this worker's Pay-for-Approved total — a separate toggle from
+  // subtractRejected above, since the two deductions come from different
+  // notions of "rejected".
+  subtractCompanyRejected Boolean @default(false)
   updatedAt      String
 
   @@map("worker_payouts")

@@ -7,7 +7,7 @@ interface PaymentsReportViewProps {
   hoursReportRows: HoursReportRow[];
   payouts: WorkerPayout[];
   approvedRates: ApprovedPayRates;
-  onSavePayout: (personId: string, changes: { hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number; subtractRejected?: boolean }) => void;
+  onSavePayout: (personId: string, changes: { hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number; subtractRejected?: boolean; subtractCompanyRejected?: boolean }) => void;
   onSaveApprovedRates: (changes: { vendorRate?: number; easyRate?: number; mediumRate?: number; hardRate?: number; easyAcceptPct?: number; mediumAcceptPct?: number; hardAcceptPct?: number }) => void;
 }
 
@@ -158,13 +158,20 @@ export const PaymentsReportView: React.FC<PaymentsReportViewProps> = ({
           }, 0);
           const subtractRejected = payout?.subtractRejected ?? false;
           const rejectedDeduction = subtractRejected ? rejectedHours * vendorRate : 0;
-          const companyRejectedHours = easySum * (1 - easyAcceptPct / 100) + mediumSum * (1 - mediumAcceptPct / 100) + hardSum * (1 - hardAcceptPct / 100);
+          const easyCompanyRejected = easySum * (1 - easyAcceptPct / 100);
+          const mediumCompanyRejected = mediumSum * (1 - mediumAcceptPct / 100);
+          const hardCompanyRejected = hardSum * (1 - hardAcceptPct / 100);
+          const companyRejectedHours = easyCompanyRejected + mediumCompanyRejected + hardCompanyRejected;
+          const subtractCompanyRejected = payout?.subtractCompanyRejected ?? false;
+          const companyRejectedDeduction = subtractCompanyRejected
+            ? easyCompanyRejected * easyRate + mediumCompanyRejected * mediumRate + hardCompanyRejected * hardRate
+            : 0;
           const amountReleasedApproved = payout?.amountReleasedApproved ?? 0;
           const hoursCollected = rows.reduce((s, r) => s + (r.hoursCollected || 0), 0);
           const vendorRemaining = vendorRate * hoursCollected - (payout?.amountReleased ?? 0);
-          const total = amountOfHours - amountReleasedApproved - rejectedDeduction;
+          const total = amountOfHours - amountReleasedApproved - rejectedDeduction - companyRejectedDeduction;
           const grandTotal = total + vendorRemaining;
-          return { u, approvedHours, amountOfHours, rejectedHours, companyRejectedHours, subtractRejected, amountReleasedApproved, total, grandTotal };
+          return { u, approvedHours, amountOfHours, rejectedHours, companyRejectedHours, subtractRejected, subtractCompanyRejected, amountReleasedApproved, total, grandTotal };
         });
         const totals = approvedRows.reduce((acc, r) => ({
           approvedHours: acc.approvedHours + r.approvedHours,
@@ -197,8 +204,9 @@ export const PaymentsReportView: React.FC<PaymentsReportViewProps> = ({
                     <th className="px-3 py-2 font-semibold">Approved Hours</th>
                     <th className="px-3 py-2 font-semibold">Amount (of Hours)</th>
                     <th className="px-3 py-2 font-semibold">Rejected Hours</th>
+                    <th className="px-3 py-2 font-semibold">Subtract Rejected?</th>
                     <th className="px-3 py-2 font-semibold">% Wise Rejected</th>
-                    <th className="px-3 py-2 font-semibold">Subtract?</th>
+                    <th className="px-3 py-2 font-semibold">Subtract % Wise?</th>
                     <th className="px-3 py-2 font-semibold">Amount Released (Salary)</th>
                     <th className="px-3 py-2 font-semibold">Total</th>
                     <th className="px-3 py-2 font-semibold">Grand Total</th>
@@ -212,9 +220,12 @@ export const PaymentsReportView: React.FC<PaymentsReportViewProps> = ({
                       <td className="px-3 py-1.5 font-semibold">{r.approvedHours.toFixed(1)}</td>
                       <td className="px-3 py-1.5 font-semibold text-blue-600">{r.amountOfHours.toFixed(2)}</td>
                       <td className="px-3 py-1.5 font-semibold text-red-600">{r.rejectedHours.toFixed(1)}</td>
-                      <td className="px-3 py-1.5 font-semibold text-orange-600">{r.companyRejectedHours.toFixed(1)}</td>
                       <td className="px-3 py-1.5 text-center">
                         <input type="checkbox" checked={r.subtractRejected} onChange={() => onSavePayout(r.u.id, { subtractRejected: !r.subtractRejected })} />
+                      </td>
+                      <td className="px-3 py-1.5 font-semibold text-orange-600">{r.companyRejectedHours.toFixed(1)}</td>
+                      <td className="px-3 py-1.5 text-center">
+                        <input type="checkbox" checked={r.subtractCompanyRejected} onChange={() => onSavePayout(r.u.id, { subtractCompanyRejected: !r.subtractCompanyRejected })} />
                       </td>
                       <td className="px-3 py-1.5">
                         <RateInput value={r.amountReleasedApproved} onCommit={v => onSavePayout(r.u.id, { amountReleasedApproved: v })} />
@@ -223,13 +234,14 @@ export const PaymentsReportView: React.FC<PaymentsReportViewProps> = ({
                       <td className="px-3 py-1.5 font-semibold text-indigo-600">{r.grandTotal.toFixed(2)}</td>
                     </tr>
                   ))}
-                  {!approvedRows.length && <tr><td colSpan={10} className="px-3 py-10 text-center text-slate-400">No workers yet.</td></tr>}
+                  {!approvedRows.length && <tr><td colSpan={11} className="px-3 py-10 text-center text-slate-400">No workers yet.</td></tr>}
                   {!!approvedRows.length && (
                     <tr className="bg-slate-50 font-bold">
                       <td className="px-3 py-2" colSpan={2}>Total</td>
                       <td className="px-3 py-2">{totals.approvedHours.toFixed(1)}</td>
                       <td className="px-3 py-2 text-blue-700">{totals.amountOfHours.toFixed(2)}</td>
                       <td className="px-3 py-2 text-red-700">{totals.rejectedHours.toFixed(1)}</td>
+                      <td className="px-3 py-2"></td>
                       <td className="px-3 py-2 text-orange-700">{totals.companyRejectedHours.toFixed(1)}</td>
                       <td className="px-3 py-2"></td>
                       <td className="px-3 py-2">{totals.amountReleasedApproved.toFixed(2)}</td>

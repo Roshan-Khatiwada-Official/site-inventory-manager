@@ -282,8 +282,8 @@ workV2Router.get('/payouts', async (_req, res) => {
 
 workV2Router.patch('/payouts/:personId', async (req, res) => {
   try {
-    const { hourlyRate, amountReleased, amountReleasedApproved, subtractRejected } = req.body as {
-      hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number; subtractRejected?: boolean;
+    const { hourlyRate, amountReleased, amountReleasedApproved, subtractRejected, subtractCompanyRejected } = req.body as {
+      hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number; subtractRejected?: boolean; subtractCompanyRejected?: boolean;
     };
     const now = nowIso();
     const common = {
@@ -291,6 +291,7 @@ workV2Router.patch('/payouts/:personId', async (req, res) => {
       ...(amountReleased !== undefined ? { amountReleased } : {}),
       ...(amountReleasedApproved !== undefined ? { amountReleasedApproved } : {}),
       ...(subtractRejected !== undefined ? { subtractRejected } : {}),
+      ...(subtractCompanyRejected !== undefined ? { subtractCompanyRejected } : {}),
       updatedAt: now,
     };
     const row = await prisma.workerPayout.upsert({
@@ -301,6 +302,7 @@ workV2Router.patch('/payouts/:personId', async (req, res) => {
         amountReleased: amountReleased || 0,
         amountReleasedApproved: amountReleasedApproved || 0,
         subtractRejected: subtractRejected || false,
+        subtractCompanyRejected: subtractCompanyRejected || false,
         updatedAt: now,
       },
       update: common,

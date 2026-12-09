@@ -199,6 +199,7 @@ export interface WorkerPayout {
   amountReleased: number;
   amountReleasedApproved: number;
   subtractRejected: boolean;
+  subtractCompanyRejected: boolean;
   updatedAt: string;
 }
 

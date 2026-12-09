@@ -237,6 +237,7 @@ export function toWorkerPayout(p: DbWorkerPayout): WorkerPayout {
     amountReleased: p.amountReleased,
     amountReleasedApproved: p.amountReleasedApproved,
     subtractRejected: p.subtractRejected,
+    subtractCompanyRejected: p.subtractCompanyRejected,
     updatedAt: p.updatedAt,
   };
 }
