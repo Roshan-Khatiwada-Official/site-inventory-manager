@@ -18,6 +18,7 @@ interface ReportsHubViewProps {
   }) => void;
   onImportHours: (entries: { date: string; itemCode: string; hoursRaw?: number; hoursEasy?: number; hoursMedium?: number; hoursHard?: number }[]) => void;
   onResyncHours: () => void;
+  onDeleteHoursRow: (id: string) => void;
   payouts: WorkerPayout[];
   approvedRates: ApprovedPayRates;
   onSavePayout: (personId: string, changes: { hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number; subtractRejected?: boolean; subtractCompanyRejected?: boolean }) => void;
@@ -32,7 +33,7 @@ const SECTIONS = [
 ] as const;
 
 export const ReportsHubView: React.FC<ReportsHubViewProps> = ({
-  sites, assignments, users, inventory, hoursReportRows, onUpdateHoursRow, onImportHours, onResyncHours,
+  sites, assignments, users, inventory, hoursReportRows, onUpdateHoursRow, onImportHours, onResyncHours, onDeleteHoursRow,
   payouts, approvedRates, onSavePayout, onSaveApprovedRates,
 }) => {
   const [section, setSection] = useState<typeof SECTIONS[number]['id']>('overview');
@@ -51,7 +52,7 @@ export const ReportsHubView: React.FC<ReportsHubViewProps> = ({
       {section === 'overview' && <ReportsView sites={sites} assignments={assignments} users={users} />}
       {section === 'shootlog' && <CollectionReportView assignments={assignments} sites={sites} inventory={inventory} />}
       {section === 'hours' && (
-        <HoursReportView rows={hoursReportRows} onUpdateRow={onUpdateHoursRow} onImport={onImportHours} onResync={onResyncHours} />
+        <HoursReportView rows={hoursReportRows} onUpdateRow={onUpdateHoursRow} onImport={onImportHours} onResync={onResyncHours} onDeleteRow={onDeleteHoursRow} />
       )}
       {section === 'payments' && (
         <PaymentsReportView

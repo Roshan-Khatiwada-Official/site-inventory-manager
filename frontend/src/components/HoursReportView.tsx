@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { RefreshCw, Upload, Download } from 'lucide-react';
+import { RefreshCw, Upload, Download, Trash2 } from 'lucide-react';
 import { HoursReportRow } from '../types';
 
 interface HoursReportViewProps {
@@ -14,6 +14,7 @@ interface HoursReportViewProps {
     hoursRaw?: number; hoursEasy?: number; hoursMedium?: number; hoursHard?: number;
   }[]) => void;
   onResync: () => void;
+  onDeleteRow: (id: string) => void;
 }
 
 function parseCsv(text: string) {
@@ -71,7 +72,7 @@ function NumberCell({ value, onSave }: { value?: number; onSave: (v: number | nu
   );
 }
 
-export const HoursReportView: React.FC<HoursReportViewProps> = ({ rows, onUpdateRow, onImport, onResync }) => {
+export const HoursReportView: React.FC<HoursReportViewProps> = ({ rows, onUpdateRow, onImport, onResync, onDeleteRow }) => {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
@@ -140,6 +141,7 @@ export const HoursReportView: React.FC<HoursReportViewProps> = ({ rows, onUpdate
             <col style={{ width: '90px' }} />
             <col style={{ width: '90px' }} />
             <col style={{ width: '90px' }} />
+            <col style={{ width: '60px' }} />
           </colgroup>
           <thead className="bg-slate-50 text-slate-500 text-xs uppercase">
             <tr>
@@ -153,7 +155,8 @@ export const HoursReportView: React.FC<HoursReportViewProps> = ({ rows, onUpdate
               <th className="text-left px-3 py-2">Hard</th>
               <th className="text-left px-3 py-2">Not QC'd</th>
               <th className="text-left px-3 py-2">Rejected</th>
-              <th className="text-left px-3 py-2">Approved At</th>
+              <th className="text-left px-3 py-2">Calculated At</th>
+              <th className="text-left px-3 py-2"></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -174,11 +177,17 @@ export const HoursReportView: React.FC<HoursReportViewProps> = ({ rows, onUpdate
                   <td className="px-3 py-1.5 text-xs text-amber-600">{notQcd !== undefined && notQcd > 0 ? notQcd.toFixed(2) : '—'}</td>
                   <td className="px-3 py-1.5 text-xs text-red-600">{rejected !== undefined && rejected > 0 ? rejected.toFixed(2) : '—'}</td>
                   <td className="px-3 py-1.5 text-[11px] text-slate-400">{r.approvedAt ? r.approvedAt.slice(0, 10) : '—'}</td>
+                  <td className="px-3 py-1.5">
+                    <button onClick={() => { if (confirm('Delete this row? This cannot be undone.')) onDeleteRow(r.id); }}
+                      title="Delete this row" className="p-1 text-slate-400 hover:text-red-600 rounded hover:bg-red-50">
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </td>
                 </tr>
               );
             })}
             {!filtered.length && (
-              <tr><td colSpan={11} className="px-3 py-10 text-center text-slate-400 text-xs">No rows in this date range.</td></tr>
+              <tr><td colSpan={12} className="px-3 py-10 text-center text-slate-400 text-xs">No rows in this date range.</td></tr>
             )}
           </tbody>
         </table>

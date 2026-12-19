@@ -409,6 +409,11 @@ export default function App() {
     async () => { const { rows } = await api.getHoursReport(); setHoursReportRows(rows); },
     (r) => r.created > 0 ? `Added ${r.created} missing row(s) from history.` : 'Already up to date — nothing missing.'
   ));
+  const deleteHoursReportRow = (id: string) => withBusy(() => runAction(
+    () => api.deleteHoursReportRow(id),
+    () => setHoursReportRows(prev => prev.filter(r => r.id !== id)),
+    'Deleted.'
+  ));
   const savePayout = (personId: string, changes: { hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number; subtractRejected?: boolean; subtractCompanyRejected?: boolean }) => withBusy(() => runAction(
     () => api.savePayout(personId, changes),
     ({ payout }) => setPayouts(prev => (prev.some(p => p.personId === payout.personId) ? prev.map(p => (p.personId === payout.personId ? payout : p)) : [...prev, payout])),
@@ -516,6 +521,7 @@ export default function App() {
             onUpdateHoursRow={updateHoursReportRow}
             onImportHours={importApprovedHours}
             onResyncHours={resyncHoursReport}
+            onDeleteHoursRow={deleteHoursReportRow}
             payouts={payouts}
             approvedRates={approvedRates}
             onSavePayout={savePayout}

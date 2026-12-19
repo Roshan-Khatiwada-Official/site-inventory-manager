@@ -151,6 +151,7 @@ export const importApprovedHours = (
   approvedBy: string
 ) => post<{ updated: number; unmatched: { date: string; itemCode: string }[] }>('/api/v2/hours-report/import', { entries, approvedBy });
 export const resyncHoursReport = () => post<{ before: number; after: number; created: number }>('/api/v2/hours-report/resync');
+export const deleteHoursReportRow = (id: string) => del<{}>(`/api/v2/hours-report/${id}`);
 
 export const getPayouts = () => request<{ payouts: WorkerPayout[] }>('/api/v2/payouts');
 export const savePayout = (personId: string, changes: { hourlyRate?: number; amountReleased?: number; amountReleasedApproved?: number; subtractRejected?: boolean; subtractCompanyRejected?: boolean }) =>
