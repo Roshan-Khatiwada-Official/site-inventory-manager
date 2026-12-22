@@ -28,6 +28,12 @@ function datesBetween(start: string, end: string): string[] {
   return dates;
 }
 
+// A camera loan spanning more than this many days is almost certainly a
+// mistyped check-out/check-in date (e.g. a year typo), not a real loan —
+// skip generating rows for it rather than flooding the report with
+// hundreds of ghost entries.
+const MAX_LOAN_DAYS = 60;
+
 export async function syncHoursReportRows(): Promise<void> {
   // Hours are only tracked against cameras — not powerbanks, adapters, etc.
   const cameraItemIds = new Set(
@@ -54,8 +60,13 @@ export async function syncHoursReportRows(): Promise<void> {
       } else if (l.activity === 'Check In' && open) {
         const start = gmtDate(open.at);
         const end = gmtDate(l.at);
-        for (const date of datesBetween(start, end)) {
-          rows.push({ date, itemId: open.itemId, itemCode: open.itemCode, itemName: open.itemName, personId: open.personId, personName: open.personName });
+        const span = datesBetween(start, end);
+        if (span.length > MAX_LOAN_DAYS) {
+          console.warn(`syncHoursReportRows: skipping ${span.length}-day loan for ${open.personName} / ${open.itemCode} (${start} to ${end}) — looks like a mistyped date, not a real loan.`);
+        } else {
+          for (const date of span) {
+            rows.push({ date, itemId: open.itemId, itemCode: open.itemCode, itemName: open.itemName, personId: open.personId, personName: open.personName });
+          }
         }
         open = null;
       }
@@ -63,8 +74,13 @@ export async function syncHoursReportRows(): Promise<void> {
     if (open) {
       const start = gmtDate(open.at);
       if (start <= today) {
-        for (const date of datesBetween(start, today)) {
-          rows.push({ date, itemId: open.itemId, itemCode: open.itemCode, itemName: open.itemName, personId: open.personId, personName: open.personName });
+        const span = datesBetween(start, today);
+        if (span.length > MAX_LOAN_DAYS) {
+          console.warn(`syncHoursReportRows: skipping ${span.length}-day open loan for ${open.personName} / ${open.itemCode} (since ${start}) — looks like a mistyped date, not a real loan.`);
+        } else {
+          for (const date of span) {
+            rows.push({ date, itemId: open.itemId, itemCode: open.itemCode, itemName: open.itemName, personId: open.personId, personName: open.personName });
+          }
         }
       }
     }
